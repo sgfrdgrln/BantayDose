@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="154" viewBox="0 0 154 154" role="img"><title>BantayDose</title><g transform="translate(10 30)">
+<defs><clipPath id="heart"><path d="M67 30 45 8C22 -14 -12 19 10 42L49 81C59 92 75 92 85 81L124 42C146 19 112 -14 89 8Z"/></clipPath></defs><g clip-path="url(#heart)"><path fill="#42E6A8" d="M0 0H134V94H0Z"/>
+<path fill="#B9F7DA" d="M67 30 90 0H134V94Z"/>
+<path fill="#00B77C" d="M67 30 131 94H3Z"/>
+<path fill="none" stroke="white" stroke-width="3.5" d="M30 67 67 30 104 67"/></g>
+<path fill="none" stroke="#008651" stroke-linejoin="round" stroke-width="4" d="M67 30 45 8C22 -14 -12 19 10 42L49 81C59 92 75 92 85 81L124 42C146 19 112 -14 89 8Z"/>
+</g></svg>
