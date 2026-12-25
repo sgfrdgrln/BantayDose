@@ -57,4 +57,16 @@ begin
 end $$;
 revoke all on function care_private.reset_demo(text) from public, anon, authenticated;
 select care_private.reset_demo('example');
+-- Optional development-only compatibility with the care-group schema.
+do $$ begin
+  if to_regclass('public.patient_caregivers') is not null then
+    update public.memberships set role='admin'
+      where household_id='bb000000-0000-4000-8000-000000000001' and user_id='aa000000-0000-4000-8000-000000000001'
+        and not exists(select from public.memberships where household_id='bb000000-0000-4000-8000-000000000001' and role='admin' and active);
+    insert into public.patient_caregivers select p.id,m.user_id from public.patients p join public.memberships m using(household_id)
+      where p.household_id='bb000000-0000-4000-8000-000000000001' and m.active on conflict do nothing;
+    update public.doses set outcome='given',administered_at=recorded_at
+      where household_id='bb000000-0000-4000-8000-000000000001' and recorded_at is not null;
+  end if;
+end $$;
 commit;

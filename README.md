@@ -1,82 +1,62 @@
 # BantayDose
 
-BantayDose gives two family caregivers a shared medication schedule for Lola Rosa, a fictional patient. Ana and Nico can claim a dose in advance. Once its scheduled time arrives, its owner can review the patient, medication and time, then record it as given. Each confirmation is a caregiver’s report.
+Every dose. Every caregiver. In sync.
 
-The Next.js App Router interface uses TypeScript, Tailwind CSS, self-hosted Inter and artwork from the supplied mockup. Supabase Auth, PostgreSQL and Realtime provide the shared state. The [implementation plan](IMPLEMENTATION.md) follows the five-page build brief.
+BantayDose coordinates a patient’s medication schedule across a care group. Supabase Auth verifies users, PostgreSQL enforces membership and patient assignments, and Supabase Realtime refreshes connected dashboards. Patients are profiles managed by their care group.
 
-## Run with the configured hosted project
+## Run locally
 
-1. Use Node.js 22 and install dependencies with `npm ci --legacy-peer-deps`.
-2. For a fresh dedicated Supabase demo project, run [the migration](supabase/migrations/202612230001_care_schedule.sql) once in the SQL Editor, then run [the fictional seed](supabase/seed.sql). The seed creates two confirmed Auth accounts, their email identities, household membership, and the sample schedule. Running it again resets that fictional household’s dose history.
-3. Copy [.env.example](.env.example) to `.env.local` and enter the project URL and publishable key. An existing `.env` with both values also works. The frontend uses only the publishable key.
-4. Start the app with `npm run dev` and open `http://localhost:3000`. Select **Sign in as Ana** in one browser profile and **Sign in as Nico** in a separate profile or device. Tabs in one profile share a session.
+1. Install dependencies with Node.js 22 and `npm ci --legacy-peer-deps`.
+2. For local Supabase, start Docker and run `supabase start` from this directory. For an existing project, apply outstanding files in [supabase/migrations](supabase/migrations) in filename order. Preserve existing data when upgrading.
+3. Copy [.env.example](.env.example) to `.env.local` and set the project URL and publishable key. Start Next.js with `npm run dev`.
+4. Register with an email address and password. Registration signs you in immediately with the local hackathon configuration. Create a care group or enter a caregiver invitation. The first group member becomes Care Admin.
 
-The email sign-in form accepts the seeded addresses `ana@bantaydose.example` and `nico@bantaydose.example`. Their public demo password is `BantayDemo2026!`. Keep this household fictional. A signed-in account without membership sees **No family linked**.
+## Hosted setup
 
-## Run with local Supabase
-
-Install Docker and the Supabase CLI. From the repository root, run `supabase start`. To rebuild a disposable local database from the migration and seed, use `supabase db reset --local`. This replaces the local project’s database contents. Run `supabase status` and put its API URL and publishable key in `.env.local`, then restart Next.js. [Supabase local development](https://supabase.com/docs/guides/local-development/cli/getting-started)
-
-For two physical phones, both the app and Supabase endpoints must be reachable from each phone. A Vercel deployment with a hosted Supabase project provides a shared HTTPS address.
-
-## Demo clock and reset
-
-Both clients use the database’s clock. The seed freezes the shared demo clock at noon on the current Manila date. Nico has recorded Vitamin D at 8:05 AM, Metformin is unclaimed, and Ana owns the 6 PM Atorvastatin task. All persisted timestamps use `timestamptz`.
-
-Run [reset-demo.sql](supabase/reset-demo.sql) as a database administrator to prepare the simultaneous-claim demo. This clears only the seeded household’s doses and events, recreates three unclaimed doses, and sets the demo clock to 8 AM. With Ana and Nico both on Today, tap **I’ll handle this** for Vitamin D together. Both phones should show the same owner. The winner opens the dose, selects **Record as given**, reviews the details, and confirms. Open History on the other phone to inspect both events.
-
-To restore the PDF’s example after testing, use the SQL Editor:
+- Apply the migrations and deploy the matching frontend together. The care-group migration retires the original demo RPCs. If you already applied the care-group, workspace and profiles migrations, run [the forward coordination migration](supabase/migrations/202612240005_coordination.sql) once. Keep the browser environment limited to the two public variables in the template.
+- In the hosted hackathon project’s Supabase Authentication settings, allow new users to sign up and turn **Confirm email** off. Supabase automatically marks new accounts confirmed and returns a session at registration. The local `supabase/config.toml` setting controls the local stack. Restart local Supabase after changing it.
+- Enable Supabase Cron (`pg_cron`) before applying the coordination migration to schedule reminders every minute. If enabled afterward, run the following once as a database administrator. In-app reminders and schedule generation also refresh while an authorized user has the app open.
 
 ```sql
-select care_private.reset_demo('example');
+select cron.schedule('bantaydose-reminders', '* * * * *', 'select care_private.tick_all()');
 ```
 
-To demonstrate an overdue claim, advance the household clock after a claim and before confirmation:
+- In Vercel, select the Next.js preset, use `npm ci --legacy-peer-deps` for installation and configure the public Supabase variables before building. The migrations add the required tables to the Realtime publication.
+- For production, use a project with controlled accounts. The original fictional seed contains publicly documented demo credentials. Automatic seeding is disabled. An upgraded legacy household keeps its memberships and records. A database administrator must designate its intended owner after verifying their identity. New groups assign ownership automatically.
 
 ```sql
-update public.households set demo_clock = demo_clock + interval '10 minutes'
-where id = 'bb000000-0000-4000-8000-000000000001';
+-- For an existing ownerless legacy group only. Substitute verified UUIDs.
+update public.memberships m set role = 'admin'
+where m.household_id = '<group UUID>' and m.user_id = '<owner UUID>' and m.active
+  and not exists (select from public.memberships a where a.household_id=m.household_id and a.active and a.role='admin');
 ```
 
-Setting this household’s `demo_clock` to `null` selects real server time. Scheduled doses keep their original timestamps, so subsequent calendar days can correctly show an empty schedule.
+## Care group workflow
 
-## Data and synchronization
+The medication form searches the [PhilHealth GAMOT catalog](BantayDose_GAMOT_2026_Medication_Lookup.csv) bundled with the app. The CSV contains 249 source rows from PhilHealth Circular 2026-0018. Its 13 rows flagged for review are kept out of autofill and can be entered manually from the prescription and product label. Search by generic name and verify the suggested name, strength, and form against the prescription. The app stores the catalog ID alongside the verified details. Caregivers enter the prescribed dose and administration times themselves.
 
-- The household, patient, caregivers, doses and history are read in one membership-scoped snapshot. Row-level security applies to all six public tables. Authenticated clients have read access within their household and execute access to the two public RPCs. [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
-- A conditional PostgreSQL update selects one claim winner. Confirmation requires the same authenticated owner, a due time, and an unconfirmed dose. The event and state transition commit in the same transaction. A unique constraint enforces one event per dose and action.
-- The app subscribes to household, dose and event changes. It fetches current state after Realtime notifications, writes, focus and reconnection. A 15-second refresh also picks up clock or membership changes. The UI pauses writes while disconnected or reconciling an uncertain response. [Supabase Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes)
+The lookup uses the bundled CSV and requires no external API key. Apply the existing [medication migration](supabase/migrations/202612250001_medication_lookup.sql) if it is still pending to support weekday recurrence and existing records.
 
-## Deploy to Vercel
+Apply the [patient profile migration](supabase/migrations/202612240006_simple_patient_profiles.sql) before deploying the four-step onboarding UI. Users paused at the former setup summary resume at **Invite Caregivers**. New and edited profiles use the reduced set of patient fields. The migration keeps previously stored profile details in place until the profile is edited. It copies a legacy relationship only when the last profile editor and their patient assignment are known.
 
-Import the repository as a Next.js project, select Node.js 22, set the install command to `npm ci --legacy-peer-deps`, and use the default Next.js build settings. Add both variables from the environment template to the deployment environments that use the demo database. Apply the migration and seed to that database before signing in. Set Supabase Auth’s Site URL to your deployed HTTPS origin. Redeploy after changing a public environment variable. [Next.js on Vercel](https://vercel.com/docs/frameworks/full-stack/nextjs)
+See the [current user guide](USER_GUIDE.md). Group setup saves each completed step. Group admins enter instructions supplied by the patient’s healthcare professional. A schedule revision preserves the previous medication record and historical doses. Editing or discontinuing a schedule cancels its future open doses, including advance claims. The history records the cancellation and retains the original schedule reference.
 
-## Test commands
+The current owner can request a handoff to another authorized caregiver. The recipient must accept before ownership changes. Removing a caregiver or their patient assignment transfers their open responsibilities to the acting admin and records that reassignment. Existing events retain their actor IDs. Confirmations keep the caregiver-entered administration time and server submission time separately.
 
-| Command | Coverage |
+Notifications are available in the in-app bell. Upcoming reminders begin 15 minutes before a scheduled dose. Each caregiver can turn timing reminders on or off per patient. The clinic or care organization should review the supplied terms and privacy text for its own deployment.
+
+## Verification
+
+| Command | What it checks |
 | --- | --- |
-| `npm run lint` | ESLint and React/Next.js rules |
-| `npm run build` | Production build and TypeScript checks |
-| `npm run test:db` | Disposable PostgreSQL cluster, real locking, role permissions, atomic events and reset scenarios |
-| `npm run test:browser` | Two Chrome sessions against a running app, responsive navigation, auth and boundary states |
+| `npm run lint` and `npm run build` | React and Next.js lint rules, TypeScript, and the production bundle |
+| `npm run test:db` | Disposable PostgreSQL, historical compatibility, concurrent claims, group roles, patient isolation, invitation use and revocation, schedule revision, handoff, removal, and retained history |
+| `npm run test:browser` | Chrome with isolated Auth, Realtime and data responses. Registration validation, the four-step wizard, minimal patient profile, dose confirmation, and navigation at 360, 768 and 1280px |
 
-The PostgreSQL suite uses an available local port (default 55439, override with `TEST_PG_PORT`) and a temporary data directory. It supplies the Auth tables and session identity function used by the migration. Browser tests use the actual Supabase Auth and Realtime services. Install Google Chrome or set `CHROME_PATH` to a Chromium executable. Set `TEST_APP_URL` if the app is served somewhere other than `http://localhost:3000`.
+Start the app before running the browser suite. Set `TEST_APP_URL` if the app uses a port other than 3000. The database suite creates and closes a temporary cluster on port 55439 by default. Override it with `TEST_PG_PORT`.
 
-The default browser test leaves the schedule intact. Set `TEST_HANDOFF=1` to exercise simultaneous claims, confirmation and offline recovery against a freshly reset **race** or **example** scenario. That test records the selected fictional dose. Viewport screenshots are written to the OS temporary directory.
+For deployment acceptance, verify email delivery, use two real accounts on separate devices, test live handoff and access removal, and check scheduled reminders with both browsers closed. The in-app notification center displays stored notifications when reopened.
 
-## Acceptance results
+## Research and original demo
 
-| Check | Result |
-| --- | --- |
-| 360px and 1280px layouts | Passed in Chrome. Both layouts showed the intended navigation without horizontal overflow. |
-| Two concurrent claims | Passed with two PostgreSQL connections contending on the same locked row. Exactly one owner and one claim event persisted. Both hosted browser sessions agreed on the winner. |
-| Early and non-owner confirmation | PostgreSQL rejected both. The other caregiver’s dialog omitted the confirmation control. |
-| Repeat confirmation | Passed. The database kept one confirmation event. |
-| Overdue assignment | Passed. Advancing the clock preserved the owner and left the dose unconfirmed. |
-| Cancel, confirm and reconnect | Passed against hosted Supabase. Cancel preserved the claim. The offline session recovered the confirmed record and matching two-event timeline after reconnect. |
-| Interrupted write and stale data | Passed with a simulated timeout and delayed snapshot. Offline changes were disabled and a retry stayed unavailable until the refreshed record showed its owner. |
-| Unrelated account access | Passed under an unrelated authenticated identity in PostgreSQL. All six tables hid the household, handoff RPCs rejected changes, and direct writes were denied. |
-| Unlinked household, failed read, retry and empty day | Passed in browser tests with controlled snapshot responses and a real Auth session. |
-| Sign-in, read-only Family, History, task details and sign-out | Passed in both browser sessions. |
-| Production build and lint | Passed. |
-
-The hosted handoff test used the example’s **noon Metformin** dose. Physical-phone tapping, touch ergonomics, mobile browser suspension, and switching between Wi-Fi and cellular still need a two-handset check. The Vercel deployment instructions are provided for publishing the project.
+The [ML dataset guide](ML_DATA.md) describes the synthetic CSV export. The [illustrated prototype PDF](public/BantayDose-Caregiver-Guide.pdf) documents the earlier fictional demo. Use the current user guide for registration and care groups.
