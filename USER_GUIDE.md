@@ -2,6 +2,10 @@
 
 ## Get started
 
+Choose **English** or **Tagalog** on the sign-in screen. After signing in, open the account menu at the top right to change the language. Your browser remembers the choice. You can switch while filling out a form and keep what you have typed.
+
+The first time you open your workspace in a browser, a short guide explains how to create or join a group, claim a dose, and hand a task to another caregiver. Select **Next** to continue or **Skip guide** to start using the app. To take the tour again, open the account menu and choose **Quick guide** (**Maikling gabay** in Tagalog).
+
 Select **Create an account**, enter your name and email, choose and confirm your password, and accept the Terms and Privacy Policy. Select **Register** to sign in immediately in the hackathon setup. Use the same email and password whenever you return.
 
 **Starting a group?** The setup has four steps.

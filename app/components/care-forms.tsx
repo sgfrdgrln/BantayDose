@@ -1,4 +1,6 @@
 "use client";
+import { useLanguage } from "./language";
+
 import { useState, type FormEvent, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -18,6 +20,7 @@ export function Form({
   label: string;
   disabled?: boolean;
 }) {
+  const { t } = useLanguage();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function save(e: FormEvent<HTMLFormElement>) {
@@ -36,9 +39,9 @@ export function Form({
   return (
     <form className="care-form" onSubmit={save}>
       {children}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       <button className="primary" disabled={busy || disabled}>
-        {busy ? "Saving…" : label}
+        {t(busy ? "Saving…" : label)}
       </button>
     </form>
   );
@@ -56,9 +59,10 @@ function Field({
   required?: boolean;
   type?: string;
 }) {
+  const { t } = useLanguage();
   return (
     <label>
-      {label}
+      {t(label)}
       <input
         name={name}
         type={type}
@@ -76,6 +80,7 @@ export function GroupForm({
   act: Act;
   choose: (id: string) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <Form
       label="Create care group"
@@ -86,7 +91,7 @@ export function GroupForm({
     >
       <Field name="name" label="Care group name" required />
       <label>
-        Time zone
+        {t("Time zone")}
         <input
           name="timezone"
           defaultValue="Asia/Manila"
@@ -103,6 +108,7 @@ export function GroupForm({
   );
 }
 export function JoinForm({ act }: { act: Act }) {
+  const { t } = useLanguage();
   return (
     <Form
       label="Request membership"
@@ -117,7 +123,7 @@ export function JoinForm({ act }: { act: Act }) {
       }}
     >
       <label>
-        Invitation code or link
+        {t("Invitation code or link")}
         <input
           name="code"
           required
@@ -126,18 +132,19 @@ export function JoinForm({ act }: { act: Act }) {
           }
         />
       </label>
-      <p>Or scan the invitation QR code with your phone camera.</p>
+      <p>{t("Or scan the invitation QR code with your phone camera.")}</p>
     </Form>
   );
 }
 export function RelationshipSelect({ value }: { value?: string | null }) {
+  const { t } = useLanguage();
   return (
     <label>
-      Relationship to Patient (optional)
+      {t("Relationship to Patient (optional)")}
       <select name="relationship" defaultValue={value ?? ""}>
-        <option value="">Select a relationship</option>
+        <option value="">{t("Select a relationship")}</option>
         {["Parent", "Grandparent", "Spouse", "Child", "Sibling", "Relative", "Friend", "Other"].map(option => (
-          <option key={option}>{option}</option>
+          <option key={option} value={option}>{t(option)}</option>
         ))}
       </select>
     </label>
@@ -157,6 +164,7 @@ export function PatientForm({
   onboarding?: boolean;
   relationship?: string | null;
 }) {
+  const { t } = useLanguage();
   return (
     <Form
       label={onboarding ? "Continue to Medications" : "Save patient"}
@@ -183,7 +191,7 @@ export function PatientForm({
       }}
     >
       <label>
-        Upload Photo (optional)
+        {t("Upload Photo (optional)")}
         <input
           type="file"
           name="photo"
@@ -194,13 +202,13 @@ export function PatientForm({
       <Field name="preferred" label="Preferred Name (optional)" initial={patient?.details.preferred} />
       <RelationshipSelect value={relationship} />
       <details open={patient?.details.dob || patient?.details.notes ? true : undefined}>
-        <summary>Additional Information</summary>
+        <summary>{t("Additional Information")}</summary>
         <Field name="dob" label="Date of birth (optional)" type="date" initial={patient?.details.dob} />
-        <label>Care notes (optional)<textarea name="notes" maxLength={1500} defaultValue={patient?.details.notes} /></label>
+        <label>{t("Care notes (optional)")}<textarea name="notes" maxLength={1500} defaultValue={patient?.details.notes} /></label>
       </details>
       <label className="check">
         <input type="checkbox" name="authorized" value="yes" required />
-        I confirm that I have permission or authority to manage this person’s information.
+        {t("I confirm that I have permission or authority to manage this person’s information.")}
       </label>
     </Form>
   );
@@ -214,6 +222,7 @@ export function Invite({
   data: Data;
   group: Group;
 }) {
+  const { t, locale } = useLanguage();
   const open = data.invitations.filter(
     (i) =>
       i.state === "open" && Date.parse(i.expires_at) > Date.parse(data.now),
@@ -227,9 +236,9 @@ export function Invite({
         }}
       >
         <label>
-          Patient access after approval
+          {t("Patient access after approval")}
           <select name="patient">
-            <option value="">Assign later</option>
+            <option value="">{t("Assign later")}</option>
             {data.patients
               .filter((p) => !p.archived)
               .map((p) => (
@@ -248,24 +257,24 @@ export function Invite({
               value={url}
               size={148}
               marginSize={4}
-              title={"Join " + group.name}
+              title={t("Join {group}", { group: group.name })}
             />
-            <p>Scan with your camera or share this single-use link.</p>
+            <p>{t("Scan with your camera or share this single-use link.")}</p>
             <label>
-              Invitation link
+              {t("Invitation link")}
               <input readOnly value={url} onFocus={(e) => e.target.select()} />
             </label>
             <p>
-              Code <code>{i.code}</code>
+              {t("Code")} <code>{i.code}</code>
             </p>
-            <small>Expires {new Date(i.expires_at).toLocaleString()}</small>
+            <small>{t("Expires")} {new Date(i.expires_at).toLocaleString(locale, { timeZone: group.timezone })}</small>
             <button
               onClick={() => {
-                if (confirm("Revoke this invitation?"))
+                if (confirm(t("Revoke this invitation?")))
                   void act("revoke", null, { id: i.id });
               }}
             >
-              Revoke invitation
+              {t("Revoke invitation")}
             </button>
           </article>
         );

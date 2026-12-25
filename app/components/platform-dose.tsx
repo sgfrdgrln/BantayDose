@@ -1,4 +1,6 @@
 "use client";
+import { useLanguage } from "./language";
+
 import { useEffect, useRef, useState } from "react";
 import {
   Clock3,
@@ -33,6 +35,7 @@ export const eventLabel: Record<string, string> = {
   schedule_cancelled: "Future dose cancelled",
 };
 export function DoseStatus({ d, data }: { d: DoseRow; data: Data }) {
+  const { t } = useLanguage();
   const owner = data.members.find((m) => m.user_id === d.owner_id)?.name;
   const past = Date.parse(d.scheduled_at) < Date.parse(data.now);
   const [Icon, label] =
@@ -54,10 +57,10 @@ export function DoseStatus({ d, data }: { d: DoseRow; data: Data }) {
     <span className="dose-status">
       <Icon size={18} />
       <span>
-        {label}
+        {t(label)}
         {owner && " · " + owner}
         {!d.cancelled && past && !["given", "not_given"].includes(d.outcome ?? "") && (
-          <small>Overdue – Unconfirmed</small>
+          <small>{t("Overdue – Unconfirmed")}</small>
         )}
       </span>
     </span>
@@ -84,6 +87,7 @@ export function PlatformDose({
   ready: boolean;
   close: () => void;
 }) {
+  const { t, locale } = useLanguage();
   const ref = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState("");
   useEffect(() => {
@@ -124,9 +128,9 @@ export function PlatformDose({
       <div className="dialog-body">
         <div className="dialog-heading">
           <h2 id="dose-heading">
-            {mode === "given" ? "Review administration" : "Dose details"}
+            {mode === "given" ? t("Review administration") : t("Dose details")}
           </h2>
-          <button aria-label="Close" className="square" onClick={close}>
+          <button aria-label={t("Close")} className="square" onClick={close}>
             <X />
           </button>
         </div>
@@ -135,38 +139,38 @@ export function PlatformDose({
         </p>
         <p>
           {med.details.dosage} ·{" "}
-          {new Date(d.scheduled_at).toLocaleDateString(undefined, {
+          {new Date(d.scheduled_at).toLocaleDateString(locale, {
             timeZone: group.timezone,
           })}{" "}
-          {displayTime(d.scheduled_at, group.timezone)} ({group.timezone})
+          {displayTime(d.scheduled_at, group.timezone, locale)} ({group.timezone})
         </p>
         <p>{med.details.instructions}</p>
         <DoseStatus d={d} data={data} />
         {d.administered_at && (
           <p>
-            Administered{" "}
-            {new Date(d.administered_at).toLocaleString(undefined, {
+            {t("Administered")}{" "}
+            {new Date(d.administered_at).toLocaleString(locale, {
               timeZone: group.timezone,
             })}{" "}
             · {group.timezone}
           </p>
         )}
         {d.recorded_at && (
-          <p>Submitted {displayTime(d.recorded_at, group.timezone)}</p>
+          <p>{t("Submitted")} {displayTime(d.recorded_at, group.timezone, locale)}</p>
         )}
         {d.notes && <p>{d.notes}</p>}
         <fieldset disabled={!ready} className="action-stack">
           {!d.owner_id && open && (
             <button className="primary" onClick={() => submit("claim")}>
-              I’ll handle this
+              {t("I’ll handle this")}
             </button>
           )}
           {d.handoff_to === user && (
             <>
               <button className="primary" onClick={() => submit("accept")}>
-                Accept handoff
+                {t("Accept handoff")}
               </button>
-              <button onClick={() => submit("reject")}>Decline handoff</button>
+              <button onClick={() => submit("reject")}>{t("Decline handoff")}</button>
             </>
           )}
           {mine && open && !mode && (
@@ -177,12 +181,12 @@ export function PlatformDose({
                 ["verify", "Needs verification"],
               ].map(([op, label]) => (
                 <button disabled={!due} key={op} onClick={() => setMode(op)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
               {!d.outcome && !d.handoff_to && allowed.length > 0 && (
                 <button onClick={() => setMode("request")}>
-                  Request handoff
+                  {t("Request handoff")}
                 </button>
               )}
             </>
@@ -204,7 +208,7 @@ export function PlatformDose({
               {mode === "request" ? (
                 <>
                   <label>
-                    Receiving caregiver
+                    {t("Receiving caregiver")}
                     <select name="target" required>
                       {allowed.map((m) => (
                         <option key={m.user_id} value={m.user_id}>
@@ -220,14 +224,14 @@ export function PlatformDose({
                       name="not_administered"
                       required
                     />
-                    I confirm this dose has not been administered.
+                    {t("I confirm this dose has not been administered.")}
                   </label>
                 </>
               ) : (
                 <>
                   {mode === "given" && (
                     <label>
-                      Actual administration time (your device time)
+                      {t("Actual administration time (your device time)")}
                       <input
                         type="datetime-local"
                         required
@@ -242,7 +246,7 @@ export function PlatformDose({
                     </label>
                   )}
                   <label>
-                    Notes (optional)
+                    {t("Notes (optional)")}
                     <textarea name="notes" />
                   </label>
                 </>
@@ -251,7 +255,7 @@ export function PlatformDose({
           )}
           {group.role === "admin" && d.outcome && !mode && (
             <button onClick={() => setMode("correct")}>
-              Add record correction
+              {t("Add record correction")}
             </button>
           )}
           {group.role === "admin" && mode === "correct" && (
@@ -267,37 +271,37 @@ export function PlatformDose({
               }
             >
               <label>
-                Corrected outcome
+                {t("Corrected outcome")}
                 <select
                   name="corrected_outcome"
                   defaultValue={d.outcome ?? "verify"}
                 >
-                  <option value="given">Recorded as given</option>
-                  <option value="not_given">Not given</option>
-                  <option value="verify">Needs verification</option>
+                  <option value="given">{t("Recorded as given")}</option>
+                  <option value="not_given">{t("Not given")}</option>
+                  <option value="verify">{t("Needs verification")}</option>
                 </select>
               </label>
               <label>
-                Actual administration time if given (device time)
+                {t("Actual administration time if given (device time)")}
                 <input type="datetime-local" name="actual" />
               </label>
               <label>
-                Reason for correction
+                {t("Reason for correction")}
                 <textarea name="notes" required />
               </label>
             </Form>
           )}
-          {mode && <button onClick={() => setMode("")}>Cancel</button>}
+          {mode && <button onClick={() => setMode("")}>{t("Cancel")}</button>}
         </fieldset>
-        {error && <p role="alert">{error}</p>}
-        <h3>Activity timeline</h3>
+        {error && <p role="alert">{t(error)}</p>}
+        <h3>{t("Activity timeline")}</h3>
         {data.events
           .filter((e) => e.dose_id === d.id)
           .map((e) => (
             <p key={e.id}>
-              {eventLabel[e.kind] ?? e.kind} ·{" "}
+              {t(eventLabel[e.kind] ?? e.kind)} ·{" "}
               {data.members.find((m) => m.user_id === e.actor_id)?.name} ·{" "}
-              {displayTime(e.occurred_at, group.timezone)} {e.details.notes}
+              {displayTime(e.occurred_at, group.timezone, locale)} {e.details.notes}
             </p>
           ))}
       </div>

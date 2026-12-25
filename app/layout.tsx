@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { LanguageProvider, SkipLink } from "./components/language";
 
 const inter = localFont({
   src: "../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
@@ -15,6 +16,6 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return <html lang="en" className={inter.variable}><body>
-    <a href="#main" className="skip-link">Skip to main content</a>{children}
+    <LanguageProvider><SkipLink />{children}</LanguageProvider>
   </body></html>;
 }

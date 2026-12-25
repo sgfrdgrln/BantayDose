@@ -266,8 +266,8 @@ export const localDay = (value: string, zone: string) =>
     month: "2-digit",
     day: "2-digit",
   }).format(new Date(value));
-export const displayTime = (value: string, zone: string) =>
-  new Intl.DateTimeFormat("en-US", {
+export const displayTime = (value: string, zone: string, locale = "en-PH") =>
+  new Intl.DateTimeFormat(locale, {
     timeZone: zone,
     hour: "numeric",
     minute: "2-digit",

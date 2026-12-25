@@ -213,6 +213,12 @@ try {
   await p.goto(url);
   await p.keyboard.press("Tab");
   assert.equal(await p.locator(":focus").textContent(), "Skip to main content");
+  await p.getByRole("combobox", { name: "Language" }).selectOption("tl");
+  await p.getByRole("heading", { name: "Maligayang pagbabalik" }).waitFor();
+  await p.reload();
+  await p.getByRole("heading", { name: "Maligayang pagbabalik" }).waitFor();
+  assert.equal(await p.locator("html").getAttribute("lang"), "tl");
+  await p.getByRole("combobox", { name: "Wika" }).selectOption("en");
   await p.getByRole("button", { name: "Create an account" }).click();
   const avatarOptions = p.getByRole("group", { name: "Choose your avatar" });
   assert.equal(await avatarOptions.getByRole("radio").count(), 6);
@@ -243,10 +249,14 @@ try {
   await sync();
   assert.equal(signupRequests, 1);
   assert.equal(signupMetadata.avatar_id, "older-woman");
+  await p.getByRole("button", { name: "Next", exact: true }).click();
+  await p.locator(".driver-popover-title").filter({ hasText: "Create a care group" }).waitFor();
+  await p.getByRole("button", { name: "Skip guide" }).click();
   await p.locator('.profile summary img[src="/avatars/older-woman.webp"]').waitFor();
   await p.reload();
   await p.locator('.profile summary img[src="/avatars/older-woman.webp"]').waitFor();
   await p.getByRole("heading", { name: "Your care groups" }).waitFor();
+  assert.equal(await p.locator(".driver-popover").count(), 0);
   await p.getByLabel("Care group name").fill("Our family");
   await p
     .getByRole("button", { name: "Create care group", exact: true })
@@ -274,6 +284,16 @@ try {
     ],
   );
   await p.getByLabel("Full name").fill("Patient One");
+  await p.locator(".profile summary").click();
+  await p.getByRole("combobox", { name: "Language" }).selectOption("tl");
+  await p.keyboard.press("Escape");
+  await p.getByRole("heading", { name: "Sino ang inaalagaan mo?" }).waitFor();
+  assert.equal(await p.getByLabel("Buong pangalan *").inputValue(), "Patient One");
+  await p.getByRole("combobox", { name: "Relasyon sa pasyente (opsyonal)" }).selectOption({ label: "Magulang" });
+  assert.equal(await p.locator('select[name="relationship"]').inputValue(), "Parent");
+  await p.locator(".profile summary").click();
+  await p.getByRole("combobox", { name: "Wika" }).selectOption("en");
+  await p.keyboard.press("Escape");
   const next = p.getByRole("button", { name: "Continue to Medications" });
   await next.click();
   assert.ok(!calls.includes("patient"));
@@ -423,6 +443,20 @@ try {
   await p.getByRole("link", { name: "Family" }).click();
   assert.equal(await p.getByRole("button", { name: "Edit profile" }).count(), 0);
   assert.equal(await p.getByRole("button", { name: "Generate invitation" }).count(), 0);
+  await p.locator(".profile summary").click();
+  await p.getByRole("combobox", { name: "Language" }).selectOption("tl");
+  await p.getByRole("button", { name: "Maikling gabay" }).click();
+  await p.locator(".driver-popover-title").filter({ hasText: "Maligayang pagdating sa BantayDose" }).waitFor();
+  for (let step = 0; step < 4; step++) {
+    await p.getByRole("button", { name: "Susunod", exact: true }).click();
+  }
+  await p.getByRole("button", { name: "Tapos na" }).click();
+  await p.locator(".driver-popover").waitFor({ state: "detached" });
+  await p.getByRole("link", { name: "Mga gamot" }).click();
+  await p.getByRole("heading", { name: "Mga gamot", exact: true }).waitFor();
+  await p.getByRole("heading", { name: /Amlodipine/ }).waitFor();
+  await fits("Tagalog medications on a phone");
+  console.log("PASS English/Tagalog persistence, draft preservation, optional tour, skip and replay");
   assert.deepEqual(pageErrors, []);
   console.log(
     "PASS registration, invitations, keyboard navigation, cancelled edits, sync recovery, handoffs, administration and caregiver permissions with isolated browser fixtures",

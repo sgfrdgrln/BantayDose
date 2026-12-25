@@ -120,6 +120,15 @@ progress::-moz-progress-bar { background:#25c884; border-radius:10px; }
 .dialog-actions button { flex:1; }
 .record-caption { margin-top:18px; text-align:center; font-size:.8rem; color:var(--secondary); }
 .welcome-header { padding:0 max(24px,calc((100% - 1104px)/2)); }
+.welcome-header { justify-content:space-between; gap:12px; }
+.language-picker { display:inline-flex; align-items:center; gap:6px; color:var(--pine); }
+.language-picker select { min-height:48px; max-width:100%; padding:4px 6px; font:inherit; background:white; }
+.driver-popover.bantaydose-tour { box-sizing:border-box; width:min(330px,calc(100vw - 24px)); min-width:0; max-height:calc(100dvh - 20px); overflow:auto; padding:18px; border-radius:18px; color:var(--pine); font-family:var(--font-inter),sans-serif; }
+.driver-popover.bantaydose-tour .driver-popover-close-btn { position:static; width:auto; height:auto; min-height:48px; padding:4px 8px; margin-left:auto; display:block; font:600 .875rem var(--font-inter),sans-serif; color:var(--emerald); }
+.driver-popover.bantaydose-tour .driver-popover-title { font:700 1.14rem/1.25 var(--font-inter),sans-serif; }
+.driver-popover.bantaydose-tour .driver-popover-description { font:400 .94rem/1.5 var(--font-inter),sans-serif; }
+.driver-popover.bantaydose-tour footer button { min-height:48px; border:1px solid var(--border); border-radius:10px; padding:6px 12px; font:600 .85rem var(--font-inter),sans-serif; text-shadow:none; }
+.driver-popover.bantaydose-tour footer .driver-popover-next-btn { background:var(--emerald); color:white; }
 .welcome-main { display:grid; grid-template-columns:1.35fr 1fr; gap:clamp(30px,6vw,85px); align-items:center; padding-top:clamp(40px,7vh,90px); }
 .welcome-art { position:relative; isolation:isolate; overflow:hidden; background:#d7f9eb; border:1px solid #bcebd8; border-radius:22px; min-height:540px; padding:38px; }
 .welcome-copy { position:relative; z-index:1; }

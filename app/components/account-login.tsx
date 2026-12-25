@@ -1,4 +1,6 @@
 "use client";
+import { useLanguage, LanguagePicker } from "./language";
+
 import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import { Form } from "./care-forms";
@@ -7,6 +9,7 @@ import { Brand } from "./sign-in";
 import { AvatarPicker } from "./account-avatar";
 import { createClient } from "@/utils/supabase/client";
 export function AccountDetails({ user }: { user: string }) {
+  const { t } = useLanguage();
   const [profile, setProfile] = useState<{ name: string; email: string }>(),
     [message, setMessage] = useState("");
   useEffect(() => {
@@ -45,7 +48,7 @@ export function AccountDetails({ user }: { user: string }) {
         >
           <p>{profile.email}</p>
           <label>
-            Full name
+            {t("Full name")}
             <input
               name="name"
               defaultValue={profile.name}
@@ -55,11 +58,12 @@ export function AccountDetails({ user }: { user: string }) {
           </label>
         </Form>
       )}
-      <p role="status">{message}</p>
+      <p role="status">{t(message)}</p>
     </>
   );
 }
 export function AccountLogin() {
+  const { t } = useLanguage();
   const [register, setRegister] = useState(false),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -108,19 +112,20 @@ export function AccountLogin() {
     <div className="welcome">
       <header className="welcome-header">
         <Brand />
+        <LanguagePicker />
       </header>
       <main id="main" className="welcome-main">
         <section className="welcome-art">
           <div className="welcome-copy">
             <HeartHandshake />
             <h1>
-              Every dose.
+              {t("Every dose.")}
               <br />
-              Every caregiver.
+              {t("Every caregiver.")}
               <br />
-              <em>In sync.</em>
+              <em>{t("In sync.")}</em>
             </h1>
-            <p>One shared medication schedule for your care group.</p>
+            <p>{t("One shared medication schedule for your care group.")}</p>
           </div>
           <Image
             className="welcome-portrait"
@@ -131,23 +136,23 @@ export function AccountLogin() {
           />
         </section>
         <section className="login-card">
-          <h2>{register ? "Create your account" : "Welcome back"}</h2>
+          <h2>{register ? t("Create your account") : t("Welcome back")}</h2>
           <form className="email-form" onSubmit={submit}>
             {register && (
               <>
                 <label>
-                  Full name
+                  {t("Full name")}
                   <input required name="name" autoComplete="name" />
                 </label>
                 <AvatarPicker />
               </>
             )}
             <label>
-              Email address
+              {t("Email address")}
               <input required name="email" type="email" autoComplete="email" />
             </label>
             <label>
-              Password
+              {t("Password")}
               <input
                 required
                 name="password"
@@ -159,7 +164,7 @@ export function AccountLogin() {
             {register && (
               <>
                 <label>
-                  Confirm password
+                  {t("Confirm password")}
                   <input
                     required
                     name="confirm"
@@ -168,25 +173,18 @@ export function AccountLogin() {
                   />
                 </label>
                 <details>
-                  <summary>Terms and Privacy Policy</summary>
+                  <summary>{t("Terms and Privacy Policy")}</summary>
                   <p>
-                    Use BantayDose to coordinate care you are authorized to
-                    provide. Follow instructions from the patient’s healthcare
-                    professional. Your group stores profile details, medication
-                    schedules and activity in its Supabase database. Group
-                    administrators manage access. Assigned caregivers can see
-                    the patient’s records. Care activity stays in the group
-                    history after a caregiver leaves.
+                    {t("Use BantayDose to coordinate care you are authorized to provide. Follow instructions from the patient’s healthcare professional. Your group stores profile details, medication schedules and activity in its Supabase database. Group administrators manage access. Assigned caregivers can see the patient’s records. Care activity stays in the group history after a caregiver leaves.")}
                   </p>
                 </details>
                 <label className="check">
-                  <input required type="checkbox" />I accept the Terms and
-                  Privacy Policy.
+                  <input required type="checkbox" />{t("I accept the Terms and Privacy Policy.")}
                 </label>
               </>
             )}
             <button className="primary" disabled={busy}>
-              {register ? "Register" : "Sign in"}
+              {register ? t("Register") : t("Sign in")}
             </button>
           </form>
           <button
@@ -196,9 +194,9 @@ export function AccountLogin() {
               setMessage("");
             }}
           >
-            {register ? "Already registered? Sign in" : "Create an account"}
+            {register ? t("Already registered? Sign in") : t("Create an account")}
           </button>
-          {message && <p role="status">{message}</p>}
+          {message && <p role="status">{t(message)}</p>}
         </section>
       </main>
     </div>

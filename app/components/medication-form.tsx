@@ -1,4 +1,6 @@
 "use client";
+import { useLanguage } from "./language";
+
 
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Plus, Search, X } from "lucide-react";
@@ -24,11 +26,11 @@ async function lookup<T>(
   return data;
 }
 
-export function frequencyLabel(details: Medication["details"]) {
+export function frequencyLabel(details: Medication["details"], t: ReturnType<typeof useLanguage>["t"]) {
   if (details.frequency === "weekdays")
-    return (details.weekdays ?? []).map((day) => weekdays[day]).join(", ");
+    return (details.weekdays ?? []).map((day) => t(weekdays[day])).join(", ");
   const interval = Number(details.interval || 1);
-  return interval === 1 ? "Every day" : "Every " + interval + " days";
+  return interval === 1 ? t("Every day") : t("Every {n} days", { n: interval });
 }
 
 export function MedicationForm({
@@ -44,6 +46,7 @@ export function MedicationForm({
   done: () => void;
   zone: string;
 }) {
+  const { t } = useLanguage();
   const [manual, setManual] = useState(!!med && !med.details.gamot_catalog_id);
   const [query, setQuery] = useState("");
   const [searchResult, setSearchResult] = useState<Lookup>();
@@ -145,16 +148,16 @@ export function MedicationForm({
         if (await act("medication", patient, fields)) done();
       }}
     >
-      <p>Follow the patient’s existing prescription.</p>
+      <p>{t("Follow the patient’s existing prescription.")}</p>
       {!manual && !drug.catalogId && (
         <div className="drug-search">
-          <label htmlFor="medication-search">Search medication</label>
+          <label htmlFor="medication-search">{t("Search medication")}</label>
           <div className="search-field">
             <Search size={19} aria-hidden="true" />
             <input
               id="medication-search"
               type="search"
-              placeholder="Generic name, e.g., Amlodipine"
+              placeholder={t("Generic name, e.g., Amlodipine")}
               maxLength={80}
               value={query}
               autoComplete="off"
@@ -162,19 +165,19 @@ export function MedicationForm({
             />
           </div>
           <p className="muted">
-            Search the PhilHealth GAMOT catalog by generic name.
+            {t("Search the PhilHealth GAMOT catalog by generic name.")}
           </p>
           {searching && (
             <p role="status">
               <LoaderCircle size={16} aria-hidden="true" />{" "}
-              Searching PhilHealth GAMOT
+              {t("Searching PhilHealth GAMOT")}
             </p>
           )}
           {searchResult?.term === term && term.length >= 3 && (
             <>
               {searchResult.error ? (
                 <p role="status">
-                  {searchResult.error}{" "}
+                  {t(searchResult.error)}{" "}
                   <button
                     type="button"
                     className="secondary"
@@ -183,12 +186,12 @@ export function MedicationForm({
                       setRetry((n) => n + 1);
                     }}
                   >
-                    Try again
+                    {t("Try again")}
                   </button>
                 </p>
               ) : searchResult.results.length ? (
                 <ul
-                  aria-label="Medication search results"
+                  aria-label={t("Medication search results")}
                   className="drug-results"
                 >
                   {searchResult.results.map((item) => (
@@ -207,12 +210,11 @@ export function MedicationForm({
                 </ul>
               ) : !searchResult.reviewRequired ? (
                 <p role="status">
-                  No products found. Try another name or enter the medication
-                  manually.
+                  {t("No products found. Try another name or enter the medication manually.")}
                 </p>
               ) : null}
               {!!searchResult.reviewRequired && (
-                <p role="status">Some matching entries need source review. Enter those products manually using the prescription and product label.</p>
+                <p role="status">{t("Some matching entries need source review. Enter those products manually using the prescription and product label.")}</p>
               )}
             </>
           )}
@@ -221,26 +223,26 @@ export function MedicationForm({
             className="secondary"
             onClick={() => resetLookup(true)}
           >
-            Enter medication manually
+            {t("Enter medication manually")}
           </button>
         </div>
       )}
       {(manual || drug.catalogId) && (
         <fieldset className="med-options">
-          <legend>Medication details</legend>
+          <legend>{t("Medication details")}</legend>
           {(["name", "strength", "form"] as const).map((key) => (
             <label key={key}>
               {
-                {
+                t({
                   name: "Medication name",
                   strength: "Medication strength",
                   form: "Pharmaceutical form",
-                }[key]
+                }[key])
               }
               <input
                 value={drug[key]}
                 placeholder={
-                  { name: undefined, strength: "e.g., 500 mg", form: "e.g., Tablet" }[key]
+                  { name: undefined, strength: t("e.g., 500 mg"), form: t("e.g., Tablet") }[key]
                 }
                 required
                 maxLength={250}
@@ -259,7 +261,7 @@ export function MedicationForm({
                 required
                 onChange={(e) => setVerified(e.target.checked)}
               />
-              I verified the name, strength and form against the prescription.
+              {t("I verified the name, strength and form against the prescription.")}
             </label>
           )}
           <button
@@ -267,7 +269,7 @@ export function MedicationForm({
             className="secondary"
             onClick={() => resetLookup(false)}
           >
-            {manual ? "Search PhilHealth GAMOT instead" : "Choose a different product"}
+            {manual ? t("Search PhilHealth GAMOT instead") : t("Choose a different product")}
           </button>
           {!manual && (
             <button
@@ -275,23 +277,23 @@ export function MedicationForm({
               className="secondary"
               onClick={() => resetLookup(true)}
             >
-              Enter medication manually
+              {t("Enter medication manually")}
             </button>
           )}
         </fieldset>
       )}
       <label>
-        Prescribed dose per administration
+        {t("Prescribed dose per administration")}
         <input
           name="dosage"
-          placeholder="e.g., 1 tablet (as prescribed)"
+          placeholder={t("e.g., 1 tablet (as prescribed)")}
           required
           defaultValue={med?.details.dosage}
           maxLength={250}
         />
       </label>
       <fieldset className="med-options">
-        <legend>Frequency</legend>
+        <legend>{t("Frequency")}</legend>
         {(
           [
             ["daily", "Every day"],
@@ -307,7 +309,7 @@ export function MedicationForm({
               checked={frequency === value}
               onChange={() => setFrequency(value)}
             />
-            {label}
+            {t(label)}
           </label>
         ))}
         {frequency === "weekdays" && (
@@ -320,14 +322,14 @@ export function MedicationForm({
                   value={i}
                   defaultChecked={med?.details.weekdays?.includes(i)}
                 />
-                {day}
+                {t(day)}
               </label>
             ))}
           </div>
         )}
         {frequency === "interval" && (
           <label>
-            Repeat every (days)
+            {t("Repeat every (days)")}
             <input
               name="interval"
               type="number"
@@ -340,11 +342,11 @@ export function MedicationForm({
         )}
       </fieldset>
       <fieldset className="med-options">
-        <legend>Scheduled times</legend>
+        <legend>{t("Scheduled times")}</legend>
         {times.map(({ id, value }, i) => (
           <div className="time-row" key={id}>
             <label>
-              <span className="sr-only">Administration time {i + 1}</span>
+              <span className="sr-only">{t("Administration time")} {i + 1}</span>
               <input
                 type="time"
                 required
@@ -362,7 +364,7 @@ export function MedicationForm({
               <button
                 type="button"
                 className="square"
-                aria-label={"Remove time " + (i + 1)}
+                aria-label={t("Remove time") + " " + (i + 1)}
                 onClick={() => setTimes(times.filter((t) => t.id !== id))}
               >
                 <X size={18} />
@@ -378,11 +380,11 @@ export function MedicationForm({
             setTimes([...times, { id: timeId.current++, value: "" }])
           }
         >
-          <Plus size={18} /> Add Time
+          <Plus size={18} /> {t("Add Time")}
         </button>
       </fieldset>
       <label>
-        Start date
+        {t("Start date")}
         <input
           type="date"
           required
@@ -396,11 +398,11 @@ export function MedicationForm({
           checked={ongoing}
           onChange={(e) => setOngoing(e.target.checked)}
         />
-        Ongoing Medication
+        {t("Ongoing Medication")}
       </label>
       {!ongoing && (
         <label>
-          End date
+          {t("End date")}
           <input
             type="date"
             min={start}
@@ -411,9 +413,9 @@ export function MedicationForm({
         </label>
       )}
       <details className="med-extra">
-        <summary>Additional Options</summary>
+        <summary>{t("Additional Options")}</summary>
         <label>
-          Special instructions
+          {t("Special instructions")}
           <textarea
             name="instructions"
             defaultValue={med?.details.instructions}
@@ -427,7 +429,7 @@ export function MedicationForm({
             value="yes"
             defaultChecked={med ? med.details.remind === "yes" : true}
           />
-          Upcoming and overdue reminders
+          {t("Upcoming and overdue reminders")}
         </label>
       </details>
     </Form>

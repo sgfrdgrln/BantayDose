@@ -1,3 +1,5 @@
+
+import { useLanguage } from "./language";
 import Image from "next/image";
 import { useState } from "react";
 import { Check } from "lucide-react";
@@ -21,22 +23,23 @@ export function AccountAvatar({ id, size = 38 }: { id: unknown; size?: number })
 }
 
 export function AvatarPicker() {
+  const { t } = useLanguage();
   const [selected, setSelected] = useState("");
   return (
     <fieldset className="avatar-picker">
-      <legend>Choose your avatar <span>(optional)</span></legend>
+      <legend>{t("Choose your avatar")} <span>{t("(optional)")}</span></legend>
       <div className="avatar-options">
         {portraits.map(({ id, label }) => (
           <label key={id}>
             <input type="radio" name="avatar" value={id}
               checked={selected === id} onChange={() => setSelected(id)} />
             <AccountAvatar id={id} size={56} />
-            <span>{label}</span>
+            <span>{t(label)}</span>
             {selected === id && <Check className="avatar-check" size={18} aria-hidden="true" />}
           </label>
         ))}
       </div>
-      {selected && <button type="button" className="clear-avatar" onClick={() => setSelected("")}>Clear selection</button>}
+      {selected && <button type="button" className="clear-avatar" onClick={() => setSelected("")}>{t("Clear selection")}</button>}
     </fieldset>
   );
 }
