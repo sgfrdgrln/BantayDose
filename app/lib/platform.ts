@@ -13,7 +13,20 @@ export type Medication = {
   patient_id: string;
   name: string;
   stopped: boolean;
-  details: Partial<Record<"strength" | "form" | "dosage" | "start" | "end" | "instructions" | "remind" | "rxcui" | "gamot_catalog_id", string>> & {
+  details: Partial<
+    Record<
+      | "strength"
+      | "form"
+      | "dosage"
+      | "start"
+      | "end"
+      | "instructions"
+      | "remind"
+      | "rxcui"
+      | "gamot_catalog_id",
+      string
+    >
+  > & {
     interval?: number | string;
     frequency?: "daily" | "weekdays" | "interval";
     weekdays?: number[];
@@ -31,6 +44,7 @@ export type DoseRow = {
   notes: string | null;
   recorded_at: string | null;
   cancelled: boolean;
+  created_at?: string | null;
 };
 export type Group = {
   id: string;
@@ -51,9 +65,14 @@ export type Data = {
     actor_id: string;
     kind: string;
     occurred_at: string;
+    created_at?: string;
     details: Fields;
   }[];
-  assignments: { user_id: string; patient_id: string; relationship: string | null }[];
+  assignments: {
+    user_id: string;
+    patient_id: string;
+    relationship: string | null;
+  }[];
   requests: {
     id: string;
     name: string;
@@ -68,7 +87,13 @@ export type Data = {
     expires_at: string;
   }[];
   preferences: { patient_id: string; reminders: boolean }[];
-  notifications: { id: number; message: string; is_read: boolean; patient_id:string|null; dose_id:string|null }[];
+  notifications: {
+    id: number;
+    message: string;
+    is_read: boolean;
+    patient_id: string | null;
+    dose_id: string | null;
+  }[];
   now: string;
 };
 export type Act = (
@@ -213,7 +238,13 @@ export function usePlatform(user: string) {
     };
   }, [fetchState, client, group, user]);
   const act: Act = async (op, p = null, x = {}) => {
-    if (writing.current || !navigator.onLine || !fresh || !live || Date.now() - lastRefresh.current > 25000) {
+    if (
+      writing.current ||
+      !navigator.onLine ||
+      !fresh ||
+      !live ||
+      Date.now() - lastRefresh.current > 25000
+    ) {
       setError("Wait for live sync before making changes.");
       return null;
     }

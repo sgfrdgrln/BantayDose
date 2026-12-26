@@ -9,6 +9,7 @@ import {
   CircleAlert,
   ArrowRightLeft,
   CalendarDays,
+  Activity,
   X,
 } from "lucide-react";
 import {
@@ -21,6 +22,125 @@ import {
   displayTime,
 } from "../lib/platform";
 import { Form } from "./care-forms";
+type PredictionFeatures = {
+  scheduled_hour: number;
+  day_of_week: number;
+  is_claimed: boolean;
+  caregiver_completion_rate: number;
+  caregiver_unconfirmed_count: number;
+  caregiver_avg_delay: number;
+};
+
+function eventKnownAt(event: Data["events"][number]) {
+  return Math.max(
+    Date.parse(event.occurred_at),
+    Date.parse(event.created_at ?? event.occurred_at),
+  );
+}
+
+function predictionFeatures(
+  dose: DoseRow,
+  data: Data,
+): PredictionFeatures | null {
+  const scheduledAt = Date.parse(dose.scheduled_at);
+  const now = Date.parse(data.now);
+  if (
+    dose.cancelled ||
+    (dose.outcome && dose.outcome !== "verify") ||
+    now < scheduledAt ||
+    now > scheduledAt + 30 * 60_000
+  )
+    return null;
+
+  const claim = data.events.find(
+    (event) =>
+      event.dose_id === dose.id &&
+      event.kind === "claim" &&
+      eventKnownAt(event) <= scheduledAt,
+  );
+  if (!claim) return null;
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila",
+    hour: "2-digit",
+    hourCycle: "h23",
+    weekday: "short",
+  }).formatToParts(new Date(scheduledAt));
+  const scheduledHour = Number(
+    parts.find((part) => part.type === "hour")?.value,
+  );
+  const weekday = parts.find((part) => part.type === "weekday")?.value;
+  const dayOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(
+    weekday ?? "",
+  );
+  if (!Number.isInteger(scheduledHour) || dayOfWeek < 0) return null;
+
+  const history = data.doses.flatMap((pastDose) => {
+    if (
+      pastDose.id === dose.id ||
+      pastDose.cancelled ||
+      !pastDose.created_at ||
+      Date.parse(pastDose.created_at) > Date.parse(pastDose.scheduled_at) ||
+      Date.parse(pastDose.scheduled_at) + 30 * 60_000 >= scheduledAt
+    )
+      return [];
+
+    const pastClaim = data.events.find(
+      (event) =>
+        event.dose_id === pastDose.id &&
+        event.kind === "claim" &&
+        event.actor_id === claim.actor_id &&
+        eventKnownAt(event) <= Date.parse(pastDose.scheduled_at) + 30 * 60_000,
+    );
+    if (!pastClaim) return [];
+
+    const confirmation = data.events.find(
+      (event) => event.dose_id === pastDose.id && event.kind === "confirm",
+    );
+    return [{ pastDose, confirmation }];
+  });
+
+  let onTimeConfirmations = 0;
+  let unconfirmedCount = 0;
+  const delays: number[] = [];
+  for (const { pastDose, confirmation } of history) {
+    const deadline = Date.parse(pastDose.scheduled_at) + 30 * 60_000;
+    const knownBeforePrediction =
+      confirmation && eventKnownAt(confirmation) < scheduledAt;
+    const confirmedOnTime =
+      knownBeforePrediction && Date.parse(confirmation.occurred_at) <= deadline;
+    if (confirmedOnTime) onTimeConfirmations++;
+    if (
+      !knownBeforePrediction ||
+      Date.parse(confirmation.occurred_at) > deadline
+    )
+      unconfirmedCount++;
+    if (knownBeforePrediction) {
+      delays.push(
+        Math.max(
+          0,
+          (Date.parse(confirmation.occurred_at) -
+            Date.parse(pastDose.scheduled_at)) /
+            60_000,
+        ),
+      );
+    }
+  }
+
+  return {
+    scheduled_hour: scheduledHour,
+    day_of_week: dayOfWeek,
+    is_claimed: true,
+    caregiver_completion_rate: history.length
+      ? onTimeConfirmations / history.length
+      : 0,
+    caregiver_unconfirmed_count: unconfirmedCount,
+    caregiver_avg_delay: delays.length
+      ? delays.reduce((total, delay) => total + delay, 0) / delays.length
+      : 0,
+  };
+}
+
 export const eventLabel: Record<string, string> = {
   claim: "Claimed",
   confirm: "Recorded as given",
@@ -38,9 +158,9 @@ export function DoseStatus({ d, data }: { d: DoseRow; data: Data }) {
   const { t } = useLanguage();
   const owner = data.members.find((m) => m.user_id === d.owner_id)?.name;
   const past = Date.parse(d.scheduled_at) < Date.parse(data.now);
-  const [Icon, label] =
-    d.cancelled ? [CalendarDays,"Cancelled by schedule change"] :
-    d.outcome === "given"
+  const [Icon, label] = d.cancelled
+    ? [CalendarDays, "Cancelled by schedule change"]
+    : d.outcome === "given"
       ? [CircleCheck, "Recorded as given"]
       : d.outcome === "not_given"
         ? [CircleAlert, "Not given"]
@@ -59,9 +179,11 @@ export function DoseStatus({ d, data }: { d: DoseRow; data: Data }) {
       <span>
         {t(label)}
         {owner && " · " + owner}
-        {!d.cancelled && past && !["given", "not_given"].includes(d.outcome ?? "") && (
-          <small>{t("Overdue – Unconfirmed")}</small>
-        )}
+        {!d.cancelled &&
+          past &&
+          !["given", "not_given"].includes(d.outcome ?? "") && (
+            <small>{t("Overdue – Unconfirmed")}</small>
+          )}
       </span>
     </span>
   );
@@ -90,6 +212,12 @@ export function PlatformDose({
   const { t, locale } = useLanguage();
   const ref = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState("");
+  const [prediction, setPrediction] = useState<{
+    prediction: 0 | 1;
+    unconfirmed_probability: number;
+  } | null>(null);
+  const [predicting, setPredicting] = useState(false);
+  const [predictionError, setPredictionError] = useState("");
   useEffect(() => {
     const el = ref.current;
     el?.showModal();
@@ -108,6 +236,29 @@ export function PlatformDose({
         )),
   );
   const [error, setError] = useState("");
+  const features = predictionFeatures(d, data);
+  async function estimateRisk() {
+    if (!features || predicting) return;
+    setPredicting(true);
+    setPredictionError("");
+    setPrediction(null);
+    try {
+      const response = await fetch("/api/ml/predict", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(features),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error("Prediction service is unavailable.");
+      setPrediction(result);
+    } catch {
+      setPredictionError(
+        "Estimate unavailable. Check service configuration and try again.",
+      );
+    } finally {
+      setPredicting(false);
+    }
+  }
   async function submit(op: string, x: Record<string, unknown> = {}) {
     const r = await act(op, patient.id, { id: d.id, ...x });
     if (r) {
@@ -142,7 +293,8 @@ export function PlatformDose({
           {new Date(d.scheduled_at).toLocaleDateString(locale, {
             timeZone: group.timezone,
           })}{" "}
-          {displayTime(d.scheduled_at, group.timezone, locale)} ({group.timezone})
+          {displayTime(d.scheduled_at, group.timezone, locale)} (
+          {group.timezone})
         </p>
         <p>{med.details.instructions}</p>
         <DoseStatus d={d} data={data} />
@@ -156,9 +308,45 @@ export function PlatformDose({
           </p>
         )}
         {d.recorded_at && (
-          <p>{t("Submitted")} {displayTime(d.recorded_at, group.timezone, locale)}</p>
+          <p>
+            {t("Submitted")}{" "}
+            {displayTime(d.recorded_at, group.timezone, locale)}
+          </p>
         )}
         {d.notes && <p>{d.notes}</p>}
+        {features && (
+          <section className="prediction-box" aria-live="polite">
+            <button
+              className="secondary"
+              disabled={!ready || predicting}
+              onClick={estimateRisk}
+            >
+              <Activity size={18} />
+              {t(
+                predicting
+                  ? "Estimating..."
+                  : "Estimate unconfirmed-report risk",
+              )}
+            </button>
+            <p>
+              {t(
+                "Experimental estimate for the caregiver's report; verify dose status directly.",
+              )}
+            </p>
+            {prediction && (
+              <strong>
+                {t(
+                  prediction.prediction === 1
+                    ? "Potentially unconfirmed report"
+                    : "Not flagged",
+                )}
+                {" · "}
+                {Math.round(prediction.unconfirmed_probability * 100)}%
+              </strong>
+            )}
+            {predictionError && <p role="alert">{t(predictionError)}</p>}
+          </section>
+        )}
         <fieldset disabled={!ready} className="action-stack">
           {!d.owner_id && open && (
             <button className="primary" onClick={() => submit("claim")}>
@@ -170,7 +358,9 @@ export function PlatformDose({
               <button className="primary" onClick={() => submit("accept")}>
                 {t("Accept handoff")}
               </button>
-              <button onClick={() => submit("reject")}>{t("Decline handoff")}</button>
+              <button onClick={() => submit("reject")}>
+                {t("Decline handoff")}
+              </button>
             </>
           )}
           {mine && open && !mode && (
@@ -301,7 +491,8 @@ export function PlatformDose({
             <p key={e.id}>
               {t(eventLabel[e.kind] ?? e.kind)} ·{" "}
               {data.members.find((m) => m.user_id === e.actor_id)?.name} ·{" "}
-              {displayTime(e.occurred_at, group.timezone, locale)} {e.details.notes}
+              {displayTime(e.occurred_at, group.timezone, locale)}{" "}
+              {e.details.notes}
             </p>
           ))}
       </div>
