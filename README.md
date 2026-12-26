@@ -37,6 +37,12 @@ The medication form searches the [PhilHealth GAMOT catalog](BantayDose_GAMOT_202
 
 The lookup uses the bundled CSV and requires no external API key. Apply the existing [medication migration](supabase/migrations/202612250001_medication_lookup.sql) if it is still pending to support weekday recurrence and existing records.
 
+## Optional ML follow-up estimate
+
+The dose details dialog can request an experimental estimate during the 30-minute window after a dose's scheduled time, when it has an on-time claim and remains open. The app builds caregiver history from the authorized group snapshot and sends it through an authenticated Next.js route; predictions are not saved to Supabase and are not a substitute for checking with the caregiver.
+
+Run the FastAPI model service separately with its `models/bantaydose_model.pkl` artifact and set `BANTAYDOSE_ML_API_URL` in `.env.local` to its server URL, such as `http://127.0.0.1:8000`. The FastAPI service must be reachable from the Next.js server. Keep it on a private network or add service-to-service authentication before exposing it publicly. Without this setting, the rest of the app works normally and the estimate request reports that the service is unavailable.
+
 Apply the [patient profile migration](supabase/migrations/202612240006_simple_patient_profiles.sql) before deploying the four-step onboarding UI. Users paused at the former setup summary resume at **Invite Caregivers**. New and edited profiles use the reduced set of patient fields. The migration keeps previously stored profile details in place until the profile is edited. It copies a legacy relationship only when the last profile editor and their patient assignment are known.
 
 See the [current user guide](USER_GUIDE.md). Group setup saves each completed step. Group admins enter instructions supplied by the patient’s healthcare professional. A schedule revision preserves the previous medication record and historical doses. Editing or discontinuing a schedule cancels its future open doses, including advance claims. The history records the cancellation and retains the original schedule reference.
@@ -47,11 +53,11 @@ Notifications are available in the in-app bell. Upcoming reminders begin 15 minu
 
 ## Verification
 
-| Command | What it checks |
-| --- | --- |
-| `npm run lint` and `npm run build` | React and Next.js lint rules, TypeScript, and the production bundle |
-| `npm run test:db` | Disposable PostgreSQL, historical compatibility, concurrent claims, group roles, patient isolation, invitation use and revocation, schedule revision, handoff, removal, and retained history |
-| `npm run test:browser` | Chrome with isolated Auth, Realtime and data responses. Registration validation, the four-step wizard, minimal patient profile, dose confirmation, and navigation at 360, 768 and 1280px |
+| Command                            | What it checks                                                                                                                                                                               |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint` and `npm run build` | React and Next.js lint rules, TypeScript, and the production bundle                                                                                                                          |
+| `npm run test:db`                  | Disposable PostgreSQL, historical compatibility, concurrent claims, group roles, patient isolation, invitation use and revocation, schedule revision, handoff, removal, and retained history |
+| `npm run test:browser`             | Chrome with isolated Auth, Realtime and data responses. Registration validation, the four-step wizard, minimal patient profile, dose confirmation, and navigation at 360, 768 and 1280px     |
 
 Start the app before running the browser suite. Set `TEST_APP_URL` if the app uses a port other than 3000. The database suite creates and closes a temporary cluster on port 55439 by default. Override it with `TEST_PG_PORT`.
 
