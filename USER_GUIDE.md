@@ -4,9 +4,9 @@ Keep track of who is handling each dose and what still needs follow-up. The scre
 
 ## Get started
 
-Choose **English** or **Tagalog** on the sign-in screen or from the account menu. To revisit the in-app tour, choose **Quick guide** (**Maikling gabay**). You can skip it at any time.
+On the BantayDose home page, choose **Watch the demo** for a short video overview or **Sign in** to open your workspace. Choose **English** or **Tagalog** from the page header or the account menu. To revisit the in-app tour, choose **Quick guide** (**Maikling gabay**).
 
-Select **Create an account**, enter your name, email and password, then accept the Terms and Privacy Policy. An illustrated account avatar is optional. In the hackathon setup, **Register** signs you in immediately.
+Choose **Get started** on the home page or **Create an account** on the sign-in screen. Enter your name, email and password, then accept the Terms and Privacy Policy. An illustrated account avatar is optional. In the hackathon setup, **Register** signs you in immediately.
 
 ### Start a care group
 

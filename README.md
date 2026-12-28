@@ -4,6 +4,8 @@ Every dose. Every caregiver. In sync.
 
 BantayDose coordinates a patient’s medication schedule across a care group. Supabase Auth verifies users, PostgreSQL enforces membership and patient assignments, and Supabase Realtime refreshes connected dashboards. Patients are profiles managed by their care group.
 
+The public landing page at `/` includes the short presentation video. Select **Sign in** to open the workspace at `/app` or **Get started** to register. Older QR invitation links continue to work.
+
 [User guide](USER_GUIDE.md) · [Illustrated PDF guide](public/BantayDose-Caregiver-Guide.pdf). In the app, open the account menu and select **Quick guide**.
 
 ## Run locally

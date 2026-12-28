@@ -303,7 +303,7 @@ export function Invite({
         </label>
       </Form>
       {open.map((i) => {
-        const url = location.origin + "/?invite=" + i.code;
+        const url = location.origin + "/app?invite=" + encodeURIComponent(i.code);
         return (
           <article className="invite-card" key={i.id}>
             {i.short_code && (

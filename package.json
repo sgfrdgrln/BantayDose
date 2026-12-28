@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "dev:demo": "node scripts/start-presentation.mjs",
-    "build": "next build",
-    "build:demo": "node scripts/start-presentation.mjs build",
-    "start": "next start",
+    "dev": "node init && next dev",
+    "dev:demo": "node init && node scripts/start-presentation.mjs",
+    "build": "node init && next build",
+    "build:demo": "node init && node scripts/start-presentation.mjs build",
+    "start": "node init && next start",
     "lint": "eslint",
     "test:db": "node tests/database.mjs",
     "test:browser": "node tests/platform-browser.mjs"

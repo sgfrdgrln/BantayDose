@@ -1,6 +1,7 @@
 "use client";
 import { useLanguage, LanguagePicker } from "./language";
 import Image from "next/image";
+import Link from "next/link";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { KeyRound } from "lucide-react";
@@ -91,7 +92,7 @@ export function AccountLogin({ onSuccess, demoLogin }: {
   demoLogin?: DemoLogin;
 }) {
   const { t } = useLanguage();
-  const [register, setRegister] = useState(false),
+  const [register, setRegister] = useState(() => new URLSearchParams(window.location.search).get("register") === "1"),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
@@ -123,13 +124,15 @@ export function AccountLogin({ onSuccess, demoLogin }: {
     setBusy(true);
     try {
       const auth = createClient().auth;
+      const returnUrl = new URL(location.href);
+      returnUrl.hash = "";
+      returnUrl.searchParams.delete("register");
       const r = register
         ? await auth.signUp({
             email,
             password,
             options: {
-              emailRedirectTo:
-                location.origin + location.pathname + location.search,
+              emailRedirectTo: returnUrl.href,
               data: {
                 full_name: String(f.get("name")).trim(),
                 ...(f.has("avatar") ? { avatar_id: f.get("avatar") } : {}),
@@ -142,6 +145,7 @@ export function AccountLogin({ onSuccess, demoLogin }: {
         : await auth.signInWithPassword({ email, password });
       if (r.error) throw r.error;
       if (r.data.session) {
+        if (new URLSearchParams(location.search).has("register")) history.replaceState(null, "", returnUrl);
         onSuccess(register ? "Your account was created." : "You’re signed in.");
       } else if (register) {
         setMessage(
@@ -157,7 +161,7 @@ export function AccountLogin({ onSuccess, demoLogin }: {
   return (
     <div className="welcome">
       <header className="welcome-header">
-        <Brand />
+        <Link href="/" prefetch={false}><Brand /></Link>
         <LanguagePicker />
       </header>
       <main id="main" className={demoLogin && !register ? "welcome-main has-demo-login" : "welcome-main"}>
@@ -225,6 +229,10 @@ export function AccountLogin({ onSuccess, demoLogin }: {
                 if (emailInput.current?.value === demoLogin.email) emailInput.current.value = "";
                 if (passwordInput.current?.value === demoLogin.password) passwordInput.current.value = "";
               }
+              const url = new URL(location.href);
+              if (register) url.searchParams.delete("register");
+              else url.searchParams.set("register", "1");
+              history.replaceState(null, "", url);
               setRegister(!register);
               setMessage("");
             }}

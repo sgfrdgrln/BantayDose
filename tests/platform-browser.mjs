@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { randomUUID } from "node:crypto";
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const url = process.env.TEST_APP_URL || "http://localhost:3000";
+const home = new URL("/", process.env.TEST_APP_URL || "http://localhost:3000");
+const url = new URL("/app", home).href;
 const user = randomUUID(),
   teammate = randomUUID(),
   group = randomUUID(),
@@ -306,6 +307,21 @@ try {
   async function fits(screen) {
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), screen + " overflows the viewport");
   }
+  await p.goto(home.href);
+  await p.getByRole("heading", { name: "One clear medication schedule for your family." }).waitFor();
+  await fits("Landing page at 360px");
+  await p.setViewportSize({ width: 320, height: 820 });
+  await p.locator("header select").selectOption("tl");
+  await p.getByRole("heading", { name: "Isang malinaw na iskedyul ng gamot para sa pamilya." }).waitFor();
+  await fits("Tagalog landing page at 320px");
+  await p.locator("header select").selectOption("en");
+  await p.setViewportSize({ width: 360, height: 820 });
+  const demoVideo = p.locator("video");
+  assert.equal(await demoVideo.locator("source").getAttribute("src"), "/BantayDose.mp4");
+  assert.equal(await demoVideo.evaluate((video) => video.autoplay), false);
+  await p.getByRole("link", { name: "Get started", exact: true }).click();
+  await p.getByRole("heading", { name: "Create your account" }).waitFor();
+  assert.equal(new URL(p.url()).pathname, "/app");
   await p.goto(url);
   await p.keyboard.press("Tab");
   assert.equal(await p.locator(":focus").textContent(), "Skip to main content");
@@ -355,6 +371,7 @@ try {
   await p.getByRole("heading", { name: "Your care groups" }).waitFor();
   await p.goto(new URL("/?invite=" + "a".repeat(32), url).href);
   await p.getByText("Invitation ready. Send your request for the Care Admin to approve.").waitFor();
+  assert.equal(new URL(p.url()).pathname, "/app");
   await p.getByRole("button", {name:"Request membership"}).click();
   await p.getByRole("alert").filter({hasText:"Invitation invalid, used or expired"}).waitFor();
   await p.getByRole("button", {name:"Enter a code instead"}).click();
@@ -579,7 +596,7 @@ try {
     }
     console.log("PASS authenticated layout at " + width + "px");
   }
-  await p.waitForURL("**/#family");
+  await p.waitForURL("**/app#family");
   await p.reload();
   await sync();
   await p.getByRole("heading", { name: "Family", exact: true }).waitFor();

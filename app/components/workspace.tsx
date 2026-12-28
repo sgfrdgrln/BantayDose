@@ -55,7 +55,7 @@ export function Workspace({ demoLogin }: { demoLogin?: DemoLogin }) {
       if (error) throw error;
       setUser(null);
       notifySuccess("You’re signed out.");
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState(null, "", window.location.pathname);
     } catch { setError("Couldn’t sign out. Please try again."); }
   }
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
