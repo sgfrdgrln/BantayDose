@@ -10,12 +10,14 @@ export function ConfirmButton({
   question,
   onConfirm,
   className = "secondary",
+  destructive = false,
 }: {
   children?: ReactNode;
   label: string;
   question?: string;
   onConfirm: () => void;
   className?: string;
+  destructive?: boolean;
 }) {
   const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,7 +26,7 @@ export function ConfirmButton({
 
   return (
     <>
-      <button type="button" className={className} onClick={() => {
+      <button type="button" className={destructive ? className + " destructive" : className} onClick={() => {
         if (question) dialog.current?.showModal();
         else onConfirm();
       }}>
@@ -39,7 +41,7 @@ export function ConfirmButton({
               <button type="button" className="secondary" autoFocus onClick={() => dialog.current?.close()}>
                 {t("Cancel")}
               </button>
-              <button type="button" className="primary" onClick={() => {
+              <button type="button" className={destructive ? "primary danger" : "primary"} onClick={() => {
                 dialog.current?.close();
                 onConfirm();
               }}>

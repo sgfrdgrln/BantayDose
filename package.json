@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:demo": "node scripts/start-presentation.mjs",
     "build": "next build",
+    "build:demo": "node scripts/start-presentation.mjs build",
     "start": "next start",
     "lint": "eslint",
     "test:db": "node tests/database.mjs",

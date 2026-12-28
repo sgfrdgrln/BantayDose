@@ -55,7 +55,7 @@ Care Admins can add medications during setup or from **Medications → Add medic
 3. Choose **Review changes** to compare the schedules. Check affected claims with the responsible caregivers and confirm the review. Resolve pending handoffs or explicitly confirm their cancellation.
 4. Choose **Confirm schedule update**. The saved change appears in **History → Schedule changes** with the previous and updated values, effective date, time, caregiver, and reason. Affected caregivers receive an alert and can claim replacement doses. Already recorded, overdue, and uncertain doses keep their original schedule. Cancelled doses remain in History.
 
-Open **Schedule version history** under the current medication to review its earlier versions. Schedule edits are saved as a separate activity category. They do not count as medication administration or change adherence totals.
+Open **Schedule version history** under the current medication to review its earlier versions. **History → Schedule changes** includes added medications, edits, and discontinuations.
 
 Use **Discontinue** to stop a medication’s future schedule. The action appears in **Schedule changes** with the effective date and Care Admin. Earlier administration records remain in History.
 
@@ -65,7 +65,7 @@ Use **Discontinue** to stop a medication’s future schedule. The action appears
 
 - **Family.** Choose **All sections** or **Tabbed view**. Select a patient to see their profile and use **Edit your relationship**. Care Admins can add, edit, or archive profiles, assign caregivers to patients, and manage invitations and requests.
 - **Patient image.** From **Family → Edit profile → Photo or avatar**, choose an illustration or upload an image, then save the patient.
-- **Alerts.** Open the bell to see reminders and updates. Select **Open dose** to go to its details or **Mark read** to acknowledge a notice. Use **Notification Preferences** in the account menu to adjust timing reminders per patient.
+- **Alerts.** Open the bell to see reminders and updates. Use **Open dose**, **Open request**, or **View schedule activity** to see the record tied to the alert. Select **Mark read** to acknowledge it. Use **Notification Preferences** in the account menu to adjust timing reminders per patient.
 - **My Account.** Update your name or choose and save an avatar. Under **Display preferences**, switch off **Show AI report insights** to hide the experimental estimate on this device. Check the actual dose record and caregiver for confirmation.
 - **Switch Care Group.** Move between groups or create or join another group. Your role and patient access can differ by group.
 

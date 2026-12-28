@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Languages } from "lucide-react";
 import tagalog from "../lib/tagalog.json";
+import { displayScheduleTime } from "../lib/platform";
 
 type Language = "en" | "tl";
 const preference = "bantaydose-language";
@@ -58,8 +59,10 @@ export function LanguagePicker() {
 
 // Dose notifications from the database contain a medication name, an optional
 // scheduled time, and a status. Translate only the system-authored status.
-export function notificationText(message: string, hasDose: boolean, t: ReturnType<typeof useLanguage>["t"]) {
+export function notificationText(message: string, hasDose: boolean, t: ReturnType<typeof useLanguage>["t"], locale: string) {
   if (!hasDose) return t(message);
+  message = message.replace(/ · ((?:[01]\d|2[0-3]):[0-5]\d)(?= · (?:Due soon|Unconfirmed\. Check with ))/,
+    (_, time: string) => " · " + displayScheduleTime(time, locale));
   const overdue = " · Unconfirmed. Check with ";
   const split = message.lastIndexOf(overdue);
   if (split >= 0) {

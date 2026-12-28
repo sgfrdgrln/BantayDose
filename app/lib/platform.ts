@@ -61,9 +61,9 @@ export type ScheduleChange = {
     version_id: string;
     previous_version_id: string | null;
     medication_name: string;
-    previous: { name: string; details: Record<string, unknown>; stopped?: boolean };
+    previous?: { name: string; details: Record<string, unknown>; stopped?: boolean };
     updated: { name: string; details: Record<string, unknown>; stopped?: boolean };
-    effective_on: string;
+    effective_on: string | null;
     modified_at: string;
     actor_id: string | null;
     reason: string | null;
@@ -100,6 +100,8 @@ export type Data = {
   requests: {
     id: string;
     name: string;
+    avatar_id?: string | null;
+    created_at?: string | null;
     user_id: string;
     state: string;
     household_id: string;
@@ -118,6 +120,8 @@ export type Data = {
     is_read: boolean;
     patient_id: string | null;
     dose_id: string | null;
+    request_id?: string | null;
+    schedule_activity_id?: number | null;
   }[];
   now: string;
 };

@@ -234,6 +234,16 @@ progress::-moz-progress-bar { background: var(--emerald); }
   background: #fff1ed;
   border-color: #b76557;
 }
+.primary.danger { background: #963e32; }
+.primary.danger:enabled:hover { background: #7d2d24; }
+.membership-request .destructive { border-color: #b76557; }
+.request-identity { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.request-identity .avatar, .request-avatar-fallback { width: 48px; height: 48px; flex: none; }
+.request-avatar-fallback {
+  display: grid; place-items: center; border-radius: 50%;
+  color: var(--emerald); background: var(--color-pale-mint);
+}
+.request-identity time, .request-identity small { display: block; color: var(--secondary); font-size: .875rem; }
 .history-entry { display: grid; gap: 4px; width: 100%; padding: 14px 16px; text-align: left; border: 1px solid var(--border); border-inline-start: 3px solid #8ec6b2; background: white; font-weight: 500; color: var(--pine); }
 .history-entry span { margin-top: 4px; }
 .history-entry + .history-entry { margin-top: 0; border-top: 0; }
@@ -260,6 +270,14 @@ progress::-moz-progress-bar { background: var(--emerald); }
 
 .welcome { min-height: 100dvh; background: var(--paper); }
 .welcome-main { max-width: 480px; margin: 0 auto; padding: clamp(24px,6vh,64px) 16px; }
+.welcome-main.has-demo-login { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+.demo-login-button {
+  position: fixed;
+  inset-inline-end: max(var(--gutter), calc(16px + env(safe-area-inset-right)));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  min-height: 48px;
+  z-index: 4;
+}
 .login-card { background: white; padding: clamp(20px,3vw,32px); border: 1px solid var(--border); border-radius: var(--radius); }
 .login-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .login-heading h1 { font-size: 1.7rem; }
@@ -305,6 +323,7 @@ input:is([type=checkbox],[type=radio]) { width: 20px; height: 20px; flex: none; 
 .legacy-dose { display: grid; justify-items: start; gap: 8px; }
 .success-toast {
   position: fixed; inset-inline-end: var(--gutter); bottom: 24px; z-index: 6;
+  pointer-events: none;
   display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 14px;
   max-width: min(420px, calc(100% - 2 * var(--gutter)));
   background: var(--paper); border: 1px solid var(--field-border);
@@ -312,7 +331,7 @@ input:is([type=checkbox],[type=radio]) { width: 20px; height: 20px; flex: none; 
 }
 .success-toast p { display: flex; align-items: center; gap: 8px; font-weight: 590; }
 .success-toast p svg { color: var(--emerald); flex: none; }
-.success-toast button { border-color: transparent; background: transparent; }
+.success-toast button { pointer-events: auto; border-color: transparent; background: transparent; }
 .care-form > .med-options { border-top: 1px solid var(--border); padding-top: 6px; }
 .weekdays, .time-row { display: flex; gap: 8px; align-items: center; }
 .search-field { position: relative; }

@@ -22,12 +22,11 @@ import {
   Pencil,
   UserRoundPlus,
   Archive,
-  CircleCheck,
-  X,
+  UserRound,
 } from "lucide-react";
 import { Brand } from "./sign-in";
 import { AccountDetails } from "./account-login";
-import { AccountAvatar } from "./account-avatar";
+import { AccountAvatar, avatarSource } from "./account-avatar";
 import { OnboardingTour } from "./onboarding-tour";
 import {
   type Data,
@@ -64,6 +63,34 @@ type FamilyTab = (typeof familyTabs)[number];
 const familyLayoutKey = "bantaydose-family-layout";
 const minimumDosesForFilter = 6;
 const careGroupsHash = "#care-groups";
+const actionSuccess: Partial<Record<string, string>> = {
+  create: "Care group created.",
+  join: "Membership request sent.",
+  settings: "Care group details saved.",
+  finish: "Care group setup complete.",
+  skip: "Care group setup complete.",
+  cancel_setup: "Care group setup cancelled.",
+  patient_relationship: "Relationship updated.",
+  archive: "Patient archived.",
+  stop: "Medication discontinued.",
+  invite: "Invitation created.",
+  revoke: "Invitation revoked.",
+  approve: "Membership request approved.",
+  decline: "Membership request declined.",
+  assign: "Patient access granted.",
+  unassign: "Patient access removed.",
+  remove: "Caregiver removed.",
+  transfer: "Care group ownership transferred.",
+  preferences: "Reminder preference saved.",
+  claim: "Dose claimed.",
+  given: "Administration recorded.",
+  not_given: "Dose recorded as not given.",
+  verify: "Dose marked for verification.",
+  request: "Handoff request sent.",
+  accept: "Handoff accepted.",
+  reject: "Handoff declined.",
+  correct: "Correction saved.",
+};
 const scheduleHistoryFields = [
   ["strength", "Medication strength"], ["form", "Pharmaceutical form"],
   ["dosage", "Prescribed dose per administration"], ["frequency", "Frequency"],
@@ -82,12 +109,14 @@ function scheduleValue(value: unknown, key: string, locale: string, t: (value: s
   return String(value);
 }
 function changedScheduleFields(change: ScheduleChange, locale: string, t: (value: string) => string) {
-  const before: Record<string, unknown> = { ...change.details.previous.details, name: change.details.previous.name, stopped: change.details.previous.stopped };
+  const before: Record<string, unknown> = { ...change.details.previous?.details, name: change.details.previous?.name, stopped: change.details.previous?.stopped };
   const after: Record<string, unknown> = { ...change.details.updated.details, name: change.details.updated.name, stopped: change.details.updated.stopped };
   return [
     ["name", "Medication name"] as const,
     ...scheduleHistoryFields,
-  ].filter(([key]) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+  ].filter(([key]) => change.action === "medication"
+    ? ["strength", "form", "dosage", "times"].includes(key) && after[key]
+    : JSON.stringify(before[key]) !== JSON.stringify(after[key]))
     .map(([key, label]) => ({ label, before: scheduleValue(before[key], key, locale, t), after: scheduleValue(after[key], key, locale, t) }));
 }
 function ScheduleChangeSummary({ change, data, locale, zone, t }: {
@@ -99,20 +128,22 @@ function ScheduleChangeSummary({ change, data, locale, zone, t }: {
 }) {
   const actor = data.members.find((member) => member.user_id === change.actor)?.name ?? t("Caregiver");
   const changed = changedScheduleFields(change, locale, t);
+  const added = change.action === "medication";
+  const effectiveDay = change.details.effective_on;
   return (
     <article className="history-entry schedule-history-entry" key={change.id}>
-      <strong>{t(change.action === "stop" ? "Medication discontinued" : "Medication schedule updated")}</strong>
+      <strong>{t(added ? "Medication added" : change.action === "stop" ? "Medication discontinued" : "Medication schedule updated")}</strong>
       <span>{change.details.medication_name}</span>
       <dl className="history-change-values">
         {changed.map((field) => (
           <div key={field.label}>
             <dt>{t(field.label)}</dt>
-            <dd><del>{field.before}</del><span aria-hidden="true"> → </span><strong>{field.after}</strong></dd>
+            <dd>{!added && <><del>{field.before}</del><span aria-hidden="true"> → </span></>}<strong>{field.after}</strong></dd>
           </div>
         ))}
       </dl>
-      <span>{t("Effective")}: {new Date(`${change.details.effective_on}T12:00:00`).toLocaleDateString(locale, { timeZone: zone, dateStyle: "long" })}</span>
-      <span>{t("Updated by")} {actor} · {new Date(change.created_at).toLocaleString(locale, { timeZone: zone, hour12: true })}</span>
+      {effectiveDay && <span>{t(added ? "Start date" : "Effective")}: {new Date(`${effectiveDay}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", dateStyle: "long" })}</span>}
+      <span>{t(added ? "Added by" : "Updated by")} {actor} · {new Date(change.created_at).toLocaleString(locale, { timeZone: zone, hour12: true })}</span>
       {change.details.reason && <span>{t("Reason for change")}: {change.details.reason}</span>}
       <span className="history-category schedule-category">{t("Schedule change")}</span>
     </article>
@@ -126,34 +157,36 @@ export function Platform({
   avatarId,
   logout,
   authError,
+  notifySuccess,
 }: {
   user: string;
   avatarId: unknown;
   logout: () => Promise<void>;
   authError: string;
+  notifySuccess: (message: string) => void;
 }) {
   const { t, locale } = useLanguage();
   const s = usePlatform(user);
-  const { data, act } = s;
+  const { data } = s;
+  const act: Act = async (op, patientId, fields) => {
+    const result = await s.act(op, patientId, fields);
+    if (!result) return result;
+    const message = op === "patient"
+      ? (patientId ? "Patient profile updated." : "Patient profile added.")
+      : op === "medication"
+        ? (fields?.id ? "Medication schedule updated." : "Medication added. Schedule saved.")
+        : actionSuccess[op];
+    if (message) notifySuccess(message);
+    return result;
+  };
   const group = data?.groups.find((g) => g.id === s.group);
   const profileMenu = useRef<HTMLDetailsElement>(null);
-  const toastRef = useRef<HTMLDivElement>(null);
-  const [success, setSuccess] = useState<{ message: string } | null>(null);
-  function notifySuccess(message: string) {
-    setSuccess({ message });
-  }
+  const pageHeading = useRef<HTMLHeadingElement>(null);
   const insightsKey = "bantaydose-ai-insights-" + user;
   const [showInsights, setShowInsights] = useState(() => {
     try { return localStorage.getItem(insightsKey) !== "hidden"; }
     catch { return true; }
   });
-  useEffect(() => {
-    if (!success) return;
-    const timeout = setTimeout(() => {
-      if (!toastRef.current?.matches(":hover, :focus-within")) setSuccess(null);
-    }, 8000);
-    return () => clearTimeout(timeout);
-  }, [success]);
   const [replay, setReplay] = useState(0);
   const [tab, setTab] = useState(tabFromUrl),
     [panel, setPanel] = useState(() =>
@@ -169,6 +202,10 @@ export function Platform({
   const [pendingOnly, setPendingOnly] = useState(false);
   const [selectedDay, setSelectedDay] = useState("");
   const [editingSetupGroup, setEditingSetupGroup] = useState("");
+  const [noticeTarget, setNoticeTarget] = useState<Data["notifications"][number]>();
+  useEffect(() => {
+    if (panel === "Membership requests" || panel === "Schedule activity") pageHeading.current?.focus();
+  }, [panel]);
   useEffect(() => {
     const changed = () => {
       if (!new URLSearchParams(location.search).has("invite"))
@@ -241,6 +278,11 @@ export function Platform({
     ? scheduledDoses.filter((d) => !d.outcome || d.outcome === "verify")
     : scheduledDoses;
   const chosen = doses.find((d) => d.id === selected?.id);
+  const requestedMembership = data?.requests.find((request) =>
+    request.household_id === group?.id && request.id === noticeTarget?.request_id);
+  const notifiedActivity = (data?.schedule_changes ?? []).filter((change) =>
+    change.details.patient_id === noticeTarget?.patient_id &&
+    (noticeTarget?.schedule_activity_id == null || change.id === noticeTarget.schedule_activity_id));
   function changeScheduleDay(day: string) {
     setSelectedDay(day === today ? "" : day);
     setPendingOnly(false);
@@ -264,6 +306,31 @@ export function Platform({
     setPanel("");
     setEdit("");
     setSelected(null);
+    window.scrollTo(0, 0);
+  }
+  function openNotice(notice: Data["notifications"][number]) {
+    setNoticeTarget(notice);
+    if (notice.dose_id && group && data) {
+      const dose = data.doses.find((row) => row.id === notice.dose_id);
+      const medication = data.medications.find((row) => row.id === dose?.medication_id);
+      if (dose && medication) {
+        setPatient(medication.patient_id);
+        navigate("Today");
+        history.pushState(null, "", "#today");
+        changeScheduleDay(localDay(dose.scheduled_at, group.timezone));
+        setSelected({ id: dose.id });
+        return;
+      }
+    }
+    if (notice.request_id || notice.message === "Caregiver approval requested") {
+      setPanel("Membership requests");
+    } else if (notice.schedule_activity_id || notice.message === "Medication schedule changed") {
+      setPanel("Schedule activity");
+    } else if (notice.message === "Membership approved") {
+      navigate("Family");
+      history.pushState(null, "", "#family");
+      setFamilySection("Caregivers");
+    }
     window.scrollTo(0, 0);
   }
   function nav(mobile: boolean) {
@@ -371,7 +438,7 @@ export function Platform({
           <>
             <div className="page-intro">
               <div>
-                <h1>
+                <h1 ref={pageHeading} tabIndex={-1}>
                   {t(panel ||
                     (!group
                       ? "Your care groups"
@@ -392,25 +459,29 @@ export function Platform({
             </div>
             {panel && panel !== "Switch Care Group" ? (
               <section className="manage-card">
-                <button className="secondary" onClick={() => setPanel("")}>
-                  {t("Back")}
+                <button className="secondary" onClick={() => setPanel(
+                  panel === "Membership requests" || panel === "Schedule activity" ? "Notifications" : "",
+                )}>
+                  {t(panel === "Membership requests" || panel === "Schedule activity" ? "Back to alerts" : "Back")}
                 </button>
                 {panel === "Notifications" &&
                   (data.notifications.length ? (
                     <ul className="notification-list">
-                      {data.notifications.map((n) => (
+                      {data.notifications.map((n) => {
+                        const request = admin && data.requests.find((item) => item.id === n.request_id);
+                        const activity = data.schedule_changes?.find((item) => item.id === n.schedule_activity_id);
+                        const doseAvailable = n.dose_id && !wizard && data.doses.some((row) => row.id === n.dose_id);
+                        const action = doseAvailable ? "Open dose"
+                          : admin && (n.request_id || n.message === "Caregiver approval requested") ? (n.request_id ? "Open request" : "Open requests")
+                          : n.schedule_activity_id || n.message === "Medication schedule changed" ? "View schedule activity"
+                          : n.message === "Membership approved" ? "View caregivers" : null;
+                        return (
                         <li className="notification-row" key={n.id}>
-                          <p>{notificationText(n.message, !!n.dose_id, t)}</p>
+                          <p>{notificationText(n.message, !!n.dose_id, t, locale)}
+                            {request ? <> · {request.name}</> : activity && <> · {activity.details.medication_name}</>}
+                          </p>
                           <div className="notification-actions">
-                            {n.dose_id && n.patient_id && (
-                              <button onClick={() => {
-                                setPatient(n.patient_id!);
-                                setTab("Today");
-                                changeScheduleDay(today);
-                                setPanel("");
-                                setSelected({ id: n.dose_id! });
-                              }}>{t("Open dose")}</button>
-                            )}
+                            {action && <button type="button" onClick={() => openNotice(n)}>{t(action)}</button>}
                             {n.is_read ? (
                               <span className="muted">{t("Read")}</span>
                             ) : (
@@ -420,11 +491,31 @@ export function Platform({
                             )}
                           </div>
                         </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                   ) : (
                     <p>{t("No notifications yet.")}</p>
                   ))}
+                {panel === "Membership requests" && group && admin && (
+                  noticeTarget?.request_id ? (
+                    requestedMembership
+                      ? <MembershipRequest request={requestedMembership} act={act} zone={group.timezone} ready={s.ready} />
+                      : <p>{t("This request is unavailable.")}</p>
+                  ) : (
+                    <div className="manage-card">
+                      {data.requests.filter((request) => request.household_id === group.id && request.state === "pending")
+                        .map((request) => <MembershipRequest key={request.id} request={request} act={act} zone={group.timezone} ready={s.ready} />)}
+                      {!data.requests.some((request) => request.household_id === group.id && request.state === "pending")
+                        && <p>{t("No pending requests.")}</p>}
+                    </div>
+                  )
+                )}
+                {panel === "Schedule activity" && group && (
+                  notifiedActivity.length
+                    ? notifiedActivity.map((change) => <ScheduleChangeSummary key={change.id} change={change} data={data} locale={locale} zone={group.timezone} t={t} />)
+                    : <p>{t("This schedule activity is unavailable.")}</p>
+                )}
                 {panel === "My Account" && (
                   <>
                     <AccountDetails user={user} avatarId={avatarId} onSaved={notifySuccess} />
@@ -435,7 +526,10 @@ export function Platform({
                           onChange={(event) => {
                             const visible = event.target.checked;
                             setShowInsights(visible);
-                            try { localStorage.setItem(insightsKey, visible ? "shown" : "hidden"); }
+                            try {
+                              localStorage.setItem(insightsKey, visible ? "shown" : "hidden");
+                              notifySuccess("Display preference saved.");
+                            }
                             catch { /* Use the preference for this visit. */ }
                           }} />
                         {t("Show AI report insights")}
@@ -540,17 +634,13 @@ export function Platform({
                   </Form>
                 ) : <>
                     <p>{t("Create a profile for the person whose medications you’ll be managing.")}</p>
-                    <PatientForm act={act} onboarding done={(id) => {
-                      setPatient(id);
-                      notifySuccess("Patient profile added.");
-                    }} />
+                    <PatientForm act={act} onboarding done={setPatient} />
                   </>)}
                 {group.setup_step === 3 && patient && (
                   <>
                     {meds.filter(m => !m.stopped).map(m => <p key={m.id}>{m.name} &middot; {m.details.dosage}</p>)}
                     <MedicationForm key={edit + patient.id} zone={group.timezone} patient={patient} act={act} workspace={data}
                       done={() => {
-                        notifySuccess("Medication added. Schedule saved.");
                         setEdit(String(Number(edit || 0) + 1));
                       }} />
                     {meds.some(m => !m.stopped) && <button className="secondary" disabled={!s.ready}
@@ -579,7 +669,6 @@ export function Platform({
                           onConfirm={async () => {
                             if (await act("cancel_setup")) {
                               showCareGroupList();
-                              notifySuccess("Care group setup cancelled.");
                             }
                           }} />
                       </fieldset>
@@ -774,7 +863,6 @@ export function Platform({
                         act={act}
                         workspace={data}
                         done={() => {
-                          notifySuccess(edit === "new" ? "Medication added. Schedule saved." : "Medication schedule updated.");
                           setEdit("");
                         }}
                       />
@@ -859,7 +947,6 @@ export function Platform({
                     patient={patient}
                     act={act}
                     select={setPatient}
-                    onSaved={notifySuccess}
                     ready={s.ready}
                     section={familySection}
                     setSection={setFamilySection}
@@ -887,16 +974,6 @@ export function Platform({
         )}
       </main>
       {group && !wizard && nav(true)}
-      <div ref={toastRef} className={success ? "success-toast" : "sr-only"}>
-        <p role="status" aria-atomic="true">
-          {success && <><CircleCheck size={20} aria-hidden="true" />{t(success.message)}</>}
-        </p>
-        {success && (
-          <button className="square" type="button" aria-label={t("Dismiss notification")} onClick={() => setSuccess(null)}>
-            <X size={18} aria-hidden="true" />
-          </button>
-        )}
-      </div>
     </>
   );
 }
@@ -914,6 +991,44 @@ function PatientAccessButton({ data, patient, caregiver, act }: {
     onConfirm={() => void act(assigned ? "unassign" : "assign", patient.id, { target: caregiver })} />;
 }
 
+function MembershipRequest({ request, act, zone, ready }: {
+  request: Data["requests"][number];
+  act: Act;
+  zone: string;
+  ready: boolean;
+}) {
+  const { t, locale } = useLanguage();
+  return (
+    <article className="membership-request">
+      <div className="request-identity">
+        {avatarSource(request.avatar_id)
+          ? <AccountAvatar id={request.avatar_id} size={48} />
+          : <span className="request-avatar-fallback" aria-hidden="true"><UserRound size={22} /></span>}
+        <div>
+          <strong>{request.name}</strong>
+          {request.created_at ? (
+            <time dateTime={request.created_at}>
+              {t("Requested {dateTime}", {
+                dateTime: new Intl.DateTimeFormat(locale, {
+                  timeZone: zone, dateStyle: "medium", timeStyle: "short", hour12: true,
+                }).format(new Date(request.created_at)),
+              })}
+            </time>
+          ) : <small>{t("Request time unavailable")}</small>}
+        </div>
+      </div>
+      {request.state === "pending" ? (
+        <fieldset className="outlined-actions" disabled={!ready}>
+          <ConfirmButton label="Approve" question={t("Approve this membership request?")}
+            onConfirm={() => void act("approve", null, { id: request.id })} />
+          <ConfirmButton label="Decline" question={t("Decline this membership request?")}
+            destructive onConfirm={() => void act("decline", null, { id: request.id })} />
+        </fieldset>
+      ) : <p className="muted">{t("Membership request ·")} {t(request.state)}</p>}
+    </article>
+  );
+}
+
 function FamilyPanel({
   user,
   data,
@@ -921,7 +1036,6 @@ function FamilyPanel({
   patient,
   act,
   select,
-  onSaved,
   ready,
   section,
   setSection,
@@ -932,7 +1046,6 @@ function FamilyPanel({
   patient?: Patient;
   act: Act;
   select: (id: string) => void;
-  onSaved: (message: string) => void;
   ready: boolean;
   section: FamilyTab;
   setSection: (section: FamilyTab) => void;
@@ -1010,7 +1123,6 @@ function FamilyPanel({
               <Form label="Save relationship" submit={async f => {
                 if (await act("patient_relationship", patient.id, {relationship: f.get("relationship")})) {
                   setEditingRelationship(false);
-                  onSaved("Relationship updated.");
                 }
               }}>
                 <RelationshipSelect value={relationship} />
@@ -1054,7 +1166,6 @@ function FamilyPanel({
                 done={(id) => {
                   select(id);
                   setEditing("");
-                  onSaved(editing === "edit" ? "Patient profile updated." : "Patient profile added.");
                 }}
               />
               <button type="button" className="secondary" onClick={() => setEditing("")}>{t("Cancel patient changes")}</button>
@@ -1104,21 +1215,7 @@ function FamilyPanel({
               .filter(
                 (r) => r.household_id === group.id && r.state === "pending",
               )
-              .map((r) => (
-                <article key={r.id}>
-                  <strong>{r.name}</strong>
-                  <div className="outlined-actions">
-                  {["approve", "decline"].map((op) => (
-                    <ConfirmButton
-                      key={op}
-                      label={op === "approve" ? "Approve" : "Decline"}
-                      question={t(op === "approve" ? "Approve this membership request?" : "Decline this membership request?")}
-                      onConfirm={() => void act(op, null, { id: r.id })}
-                    />
-                  ))}
-                  </div>
-                </article>
-              ))}
+              .map((request) => <MembershipRequest key={request.id} request={request} act={act} zone={group.timezone} ready={ready} />)}
           </section>
         </>
       )}

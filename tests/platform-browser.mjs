@@ -25,6 +25,20 @@ const state = {
   notifications: [],
   now,
 };
+function recordMedicationAdded(id, details) {
+  const activity = {
+    id: state.schedule_changes.length + 1, action: "medication", actor: user, created_at: now,
+    details: {
+      patient_id: patient, version_id: id, medication_name: details.name,
+      updated: { name: details.name, details }, effective_on: details.start,
+    },
+  };
+  state.schedule_changes.unshift(activity);
+  state.notifications.push({
+    id: state.notifications.length + 1, message: "Medication schedule changed",
+    is_read: false, patient_id: patient, schedule_activity_id: activity.id,
+  });
+}
 const calls = [];
 const pageErrors = [];
 let failWorkspace = false;
@@ -191,6 +205,7 @@ try {
       result = { id: patient };
     }
     if (op === "settings") state.groups[0].name = x.name;
+    if (op === "decline") state.requests.find((request) => request.id === x.id).state = "declined";
     if (op === "medication") {
       if (x.id) {
         const existing = state.medications.find((item) => item.id === x.id);
@@ -225,13 +240,15 @@ try {
         return route.fulfill({ json: { id } });
       }
       if (state.medications.length) {
+        const id = randomUUID();
         state.medications.push({
-          id: randomUUID(),
+          id,
           name: x.name,
           patient_id: patient,
           details: x,
           stopped: false,
         });
+        recordMedicationAdded(id, x);
         return route.fulfill({ json: result });
       }
       assert.equal(x.gamot_catalog_id, "gamot-2026-0018-a2-5");
@@ -248,6 +265,7 @@ try {
           stopped: false,
         },
       ];
+      recordMedicationAdded(med, x);
       state.doses = [
         {
           id: dose,
@@ -322,6 +340,7 @@ try {
   assert.equal(signupRequests, 0);
   await p.getByLabel("Confirm password").fill("test-password");
   await p.getByRole("button", { name: "Register", exact: true }).click();
+  await p.locator(".success-toast").getByText("Your account was created.", { exact: true }).waitFor();
   const sync = () =>
     p.getByText("Up to date", { exact: true }).waitFor({ timeout: 18000 });
   await sync();
@@ -575,6 +594,39 @@ try {
   assert.equal(await p.getByRole("heading", { name: "Patient profile" }).count(), 0);
   await p.keyboard.press("End");
   await p.getByRole("tabpanel", { name: "Requests" }).waitFor();
+  const pendingRequest = state.requests[0];
+  Object.assign(pendingRequest, {
+    user_id: teammate, name: "Alex Mercado", avatar_id: "man", created_at: "2026-12-28T06:50:00Z",
+  });
+  state.notifications.push({
+    id: state.notifications.length + 1, message: "Caregiver approval requested",
+    is_read: false, request_id: pendingRequest.id,
+  });
+  await p.reload();
+  await sync();
+  const alerts = p.getByRole("button", { name: /^Alerts,/ });
+  await alerts.click();
+  await p.locator(".notification-row").filter({ hasText: "Alex Mercado" })
+    .getByRole("button", { name: "Open request", exact: true }).click();
+  await p.getByRole("heading", { name: "Membership requests", exact: true }).waitFor();
+  await p.locator(".membership-request").getByText("Alex Mercado", { exact: true }).waitFor();
+  await p.getByRole("button", { name: "Back to alerts" }).click();
+  await p.getByRole("button", { name: "Back", exact: true }).click();
+  await p.getByRole("tab", { name: "Requests", exact: true }).click();
+  const requestRow = p.locator(".membership-request").filter({ hasText: "Alex Mercado" });
+  await requestRow.locator('img[src="/avatars/man.webp"]').waitFor();
+  await requestRow.locator('time[datetime="2026-12-28T06:50:00Z"]').filter({ hasText: "2:50 PM" }).waitFor();
+  const decline = requestRow.getByRole("button", { name: "Decline" });
+  assert.match(await decline.getAttribute("class"), /destructive/);
+  await decline.click();
+  const confirmDecline = p.getByRole("dialog", { name: "Decline" }).getByRole("button", { name: "Decline" });
+  assert.match(await confirmDecline.getAttribute("class"), /danger/);
+  await confirmDecline.click();
+  await requestRow.waitFor({ state: "detached" });
+  assert.equal(pendingRequest.state, "declined");
+  await p.locator(".success-toast").getByText("Membership request declined.").waitFor();
+  await p.getByRole("button", { name: "Dismiss notification" }).click();
+  await p.getByRole("tab", { name: "Requests", exact: true }).focus();
   await p.keyboard.press("Home");
   await p.getByRole("tabpanel", { name: "Overview" }).waitFor();
   await p.setViewportSize({ width: 320, height: 800 });
@@ -641,10 +693,19 @@ try {
   await p.getByRole("link", { name: "History", exact: true }).click();
   await p.getByRole("button", { name: "Schedule changes", exact: true }).click();
   await p.getByText("Medication schedule updated", { exact: true }).waitFor();
+  assert.equal(await p.getByText("Medication added", { exact: true }).count(), 2);
   await p.getByText("Effective:", { exact: false }).waitFor();
   await p.getByText("Updated by Sam", { exact: false }).waitFor();
   await p.getByText("Updated prescription schedule", { exact: false }).waitFor();
   await p.getByText(/8:00 AM\s*→\s*9:30 AM/).waitFor();
+  await alerts.click();
+  await p.locator(".notification-row").filter({ hasText: "Manual medication" })
+    .getByRole("button", { name: "View schedule activity" }).click();
+  await p.getByRole("heading", { name: "Schedule activity", exact: true }).waitFor();
+  await p.locator(".schedule-history-entry").getByText("Medication added", { exact: true }).waitFor();
+  assert.equal(await p.locator(".schedule-history-entry").count(), 1);
+  await p.getByRole("button", { name: "Back to alerts" }).click();
+  await p.getByRole("button", { name: "Back", exact: true }).click();
   await p.setViewportSize({ width: 667, height: 320 });
   await p.locator(".profile summary").click();
   const signOut = p.getByRole("button", { name: "Sign Out" });
@@ -698,6 +759,20 @@ try {
   assert.equal(await p.getByRole("button", { name: "Record as given", exact: true }).count(), 0);
   await dateField.fill(todayValue);
   await p.getByRole("heading", { name: "Today", exact: true }).waitFor();
+  state.notifications.push({
+    id: state.notifications.length + 1, message: "Amlodipine · 14:50 · Due soon",
+    is_read: false, patient_id: patient, dose_id: upcomingDose.id,
+  });
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await sync();
+  await alerts.click();
+  await p.locator(".notification-row").filter({ hasText: "2:50 PM" })
+    .getByRole("button", { name: "Open dose", exact: true }).click();
+  const linkedDose = p.getByRole("dialog", { name: "Dose details" });
+  await linkedDose.getByRole("button", { name: "Close", exact: true }).click();
+  await p.getByRole("heading", { name: "Daily Schedule", exact: true }).waitFor();
+  await p.locator(`time[datetime="${upcomingDose.scheduled_at}"]`).waitFor();
+  await p.getByRole("button", { name: "Back to today", exact: true }).click();
   state.doses = [];
   await p.evaluate(() => window.dispatchEvent(new Event("focus")));
   await p.getByText("No doses scheduled today", { exact: true }).waitFor();
@@ -756,12 +831,13 @@ try {
   await p.getByRole("button", { name: "Save avatar", exact: true }).click();
   await p.locator('.profile summary img[src="/avatars/older-woman.webp"]').waitFor();
   assert.equal(await insightsSetting.isChecked(), false);
+  const predictionRequestsBeforeHiddenDose = predictionRequests;
   await p.getByRole("button", { name: "Back", exact: true }).click();
   await p.getByRole("button", { name: "I’ll handle this" }).click();
   await p.getByRole("button", { name: "Record as given", exact: true }).click();
   await p.getByRole("dialog").getByRole("heading", { name: "Check before recording" }).waitFor();
   assert.equal(await p.locator(".prediction-box").count(), 0);
-  assert.equal(predictionRequests, 0);
+  assert.equal(predictionRequests, predictionRequestsBeforeHiddenDose);
   await p.getByRole("button", { name: "Close", exact: true }).click();
   assert.equal(calls.includes("given"), false);
   await openDisplayPreferences();
@@ -769,7 +845,7 @@ try {
   await p.getByRole("button", { name: "Back", exact: true }).click();
   await p.getByRole("button", { name: /Amlodipine/ }).click();
   await p.getByText("15%", { exact: true }).waitFor();
-  assert.ok(predictionRequests > 0);
+  assert.ok(predictionRequests > predictionRequestsBeforeHiddenDose);
   const doseDetails = p.getByRole("dialog", { name: "Dose details" });
   const dialogHeading = doseDetails.getByRole("heading", { name: "Dose details" });
   const closeDose = doseDetails.getByRole("button", { name: "Close" });
@@ -821,11 +897,12 @@ try {
   await p.getByRole("combobox", { name: "Language" }).selectOption("tl");
   await p.getByRole("button", { name: "Maikling gabay" }).click();
   await p.locator(".driver-popover-title").filter({ hasText: "Maligayang pagdating sa BantayDose" }).waitFor();
-  for (let step = 0; step < 6; step++) {
+  for (let step = 0; step < 7; step++) {
     await p.getByRole("button", { name: "Susunod", exact: true }).click();
     if (step === 0) await p.locator(".driver-popover-description").filter({ hasText: "Bumalik sa ngayon" }).waitFor();
     if (step === 2) await p.locator(".driver-popover-description").filter({ hasText: "pagbabago ng iskedyul" }).waitFor();
     if (step === 4) await p.locator(".driver-popover-description").filter({ hasText: "QR code" }).waitFor();
+    if (step === 5) await p.locator(".driver-popover-description").filter({ hasText: "Buksan ang abiso" }).waitFor();
   }
   await p.getByRole("button", { name: "Tapos na" }).click();
   await p.locator(".driver-popover").waitFor({ state: "detached" });
@@ -843,6 +920,12 @@ try {
   await p.getByRole("heading", { name: "Mga gamot", exact: true }).waitFor();
   await p.getByRole("heading", { name: /Amlodipine/ }).waitFor();
   await fits("Tagalog medications on a phone");
+  await p.locator(".profile summary").click();
+  await p.getByRole("button", { name: "Mag-sign out", exact: true }).click();
+  await p.getByLabel("Email address").fill("tester@example.invalid");
+  await p.getByLabel("Password", { exact: true }).fill("test-password");
+  await p.getByRole("button", { name: "Mag-sign in", exact: true }).click();
+  await p.locator(".success-toast").getByText("Naka-sign in ka na.", { exact: true }).waitFor();
   console.log("PASS English/Tagalog persistence, draft preservation, optional tour, skip and replay");
   assert.deepEqual(pageErrors, []);
   console.log(

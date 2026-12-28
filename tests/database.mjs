@@ -149,6 +149,8 @@ try {
   await admin.query(await readFile("supabase/migrations/202612280002_cancel_empty_care_group_setup.sql","utf8"));
   await admin.query(await readFile("supabase/migrations/202612280003_effective_medication_versions.sql","utf8"));
   await admin.query(await readFile("supabase/migrations/202612280004_schedule_change_history.sql","utf8"));
+  await admin.query(await readFile("supabase/migrations/202612290001_membership_request_details.sql","utf8"));
+  await admin.query(await readFile("supabase/migrations/202612290002_actionable_activity.sql","utf8"));
   const upgraded=(await admin.query("select code,short_code,expires_at from public.care_invitations where id=$1",[olderInvite.id])).rows[0];
   assert.equal(upgraded.code,olderInvite.code);
   assert.match(upgraded.short_code,/^[0-9]{4}$/);
@@ -181,11 +183,20 @@ try {
   assert.match(code,/^[0-9]{4}$/);
   const scannedToken=(await view(ana,g)).invitations.find(i=>i.short_code===code).code;
   assert.equal((await view(ana,g)).groups.find(a=>a.id===g).setup_step,4);
+  await admin.query("update auth.users set raw_user_meta_data=coalesce(raw_user_meta_data,'{}'::jsonb) || '{\"avatar_id\":\"older-man\"}'::jsonb where id=$1",[nicoId]);
+  const beforeRequest=Date.now();
   await action(nico,"join",null,null,{code});
   assert.equal((await view(nico,g)).patients.length,0);
   assert.equal((await action(nico,"join",null,null,{code})).error,"Invitation invalid, used or expired");
   await assert.rejects(action(nico,"join",null,null,{code:scannedToken}));
   const request=(await view(ana,g)).requests.find(r=>r.household_id===g);
+  const requestNotices=(await view(ana,g)).notifications.filter(n=>n.message==="Caregiver approval requested");
+  assert.deepEqual(requestNotices.map(n=>n.request_id),[request.id]);
+  assert.equal(request.user_id,nicoId);
+  assert.ok(request.name);
+  assert.equal(request.avatar_id,"older-man");
+  assert.ok(Date.parse(request.created_at) >= beforeRequest);
+  assert.equal((await view(unrelated,g)).requests.length,0);
   await action(ana,"approve",g,null,{id:request.id});
   await action(ana,"finish",g);
   assert.equal((await view(ana,g)).groups.find(a=>a.id===g).setup_step,6);
@@ -212,6 +223,10 @@ try {
   await assert.rejects(action(first,"given",g,p,{id,actual:new Date().toISOString()}));
   await action(second,"given",g,p,{id,actual:new Date().toISOString(),notes:"Test report"});
   const original=(await view(ana,g)).medications[0];
+  const added=(await view(nico,g)).schedule_changes.find(e=>e.action==="medication"&&e.subject===original.id);
+  assert.equal(added.details.updated.name,original.name);
+  assert.equal(added.actor,anaId);
+  assert.equal((await view(ana,g)).notifications.find(n=>n.schedule_activity_id===added.id).patient_id,p);
   const originalDoses=(await view(ana,g)).doses;
   const advance=originalDoses.at(-1).id;
   const beforeEffective=originalDoses.at(-2).id;
@@ -237,6 +252,7 @@ try {
   assert.equal(scheduleChange.details.previous_version_id,original.id);
   assert.equal(scheduleChange.details.effective_on,effective);
   assert.equal(scheduleChange.details.reason,review.change_reason);
+  assert.ok((await view(nico,g)).notifications.some(n=>n.schedule_activity_id===scheduleChange.id));
   assert.equal(scheduleChange.details.previous.details.dosage,original.details.dosage);
   assert.equal(scheduleChange.details.updated.details.dosage,review.dosage);
   assert.equal((await view(nico,g)).schedule_changes.some(change=>change.id===scheduleChange.id),true,

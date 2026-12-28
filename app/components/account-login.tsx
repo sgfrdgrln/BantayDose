@@ -2,7 +2,8 @@
 import { useLanguage, LanguagePicker } from "./language";
 import Image from "next/image";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { KeyRound } from "lucide-react";
 import { Form } from "./care-forms";
 import { Brand } from "./sign-in";
 import { AvatarPicker, avatarSource } from "./account-avatar";
@@ -83,11 +84,32 @@ export function AccountDetails({ user, avatarId, onSaved }: {
     </>
   );
 }
-export function AccountLogin() {
+export type DemoLogin = { email: string; password: string };
+
+export function AccountLogin({ onSuccess, demoLogin }: {
+  onSuccess: (message: string) => void;
+  demoLogin?: DemoLogin;
+}) {
   const { t } = useLanguage();
   const [register, setRegister] = useState(false),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const emailInput = useRef<HTMLInputElement>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const demoDialog = useRef<HTMLDialogElement>(null);
+  const demoTitle = useId();
+  const demoDescription = useId();
+
+  function fillDemoLogin() {
+    if (!demoLogin || !emailInput.current || !passwordInput.current) return;
+    emailInput.current.value = demoLogin.email;
+    passwordInput.current.value = demoLogin.password;
+    setMessage("");
+    demoDialog.current?.close();
+    submitButton.current?.focus();
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setMessage("");
@@ -119,10 +141,13 @@ export function AccountLogin() {
           })
         : await auth.signInWithPassword({ email, password });
       if (r.error) throw r.error;
-      if (register && !r.data.session)
+      if (r.data.session) {
+        onSuccess(register ? "Your account was created." : "You’re signed in.");
+      } else if (register) {
         setMessage(
           "Check your email and open the verification link to continue.",
         );
+      }
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Sign-in unavailable.");
     } finally {
@@ -135,7 +160,7 @@ export function AccountLogin() {
         <Brand />
         <LanguagePicker />
       </header>
-      <main id="main" className="welcome-main">
+      <main id="main" className={demoLogin && !register ? "welcome-main has-demo-login" : "welcome-main"}>
         <section className="login-card">
           <header className="login-heading">
             <h1>{register ? t("Create your account") : t("Welcome back")}</h1>
@@ -153,11 +178,12 @@ export function AccountLogin() {
             )}
             <label>
               {t("Email address")}
-              <input required name="email" type="email" autoComplete="email" />
+              <input ref={emailInput} required name="email" type="email" autoComplete="email" />
             </label>
             <label>
               {t("Password")}
               <input
+                ref={passwordInput}
                 required
                 name="password"
                 type="password"
@@ -187,7 +213,7 @@ export function AccountLogin() {
                 </label>
               </>
             )}
-            <button className="primary" disabled={busy}>
+            <button ref={submitButton} className="primary" disabled={busy}>
               {busy && <LoadingCapsule />}
               {busy ? t(register ? "Creating account…" : "Signing in…") : register ? t("Register") : t("Sign in")}
             </button>
@@ -195,6 +221,10 @@ export function AccountLogin() {
           <button
             className="email-toggle"
             onClick={() => {
+              if (!register && demoLogin) {
+                if (emailInput.current?.value === demoLogin.email) emailInput.current.value = "";
+                if (passwordInput.current?.value === demoLogin.password) passwordInput.current.value = "";
+              }
               setRegister(!register);
               setMessage("");
             }}
@@ -204,6 +234,29 @@ export function AccountLogin() {
           {message && <p role="status">{t(message)}</p>}
         </section>
       </main>
+      {demoLogin && !register && (
+        <>
+          <button type="button" className="primary demo-login-button" disabled={busy}
+            aria-haspopup="dialog" onClick={() => demoDialog.current?.showModal()}>
+            <KeyRound size={18} aria-hidden="true" />
+            {t("Demo account")}
+          </button>
+          <dialog ref={demoDialog} className="dose-dialog"
+            aria-labelledby={demoTitle} aria-describedby={demoDescription}>
+            <div className="dialog-body">
+              <h2 id={demoTitle}>{t("Demo account")}</h2>
+              <p id={demoDescription}>{t("Try BantayDose with fictional patient and caregiver data.")}</p>
+              <p><strong>{t("Email address")}</strong><br />{demoLogin.email}</p>
+              <div className="confirm-actions">
+                <button type="button" className="secondary" autoFocus onClick={() => demoDialog.current?.close()}>
+                  {t("Cancel")}
+                </button>
+                <button type="button" className="primary" onClick={fillDemoLogin}>{t("Use demo credentials")}</button>
+              </div>
+            </div>
+          </dialog>
+        </>
+      )}
     </div>
   );
 }
